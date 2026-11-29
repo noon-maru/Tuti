@@ -25,7 +25,7 @@ function fixture() {
   };
   const input: NotificationSettingsChange = { owner, next: { ...original, newsEnabled: true }, enableDevice: true, wasEnabled: false };
   return { client, services, input, owner: (value: string) => { owner = value; },
-    value: () => client.getQueryData(notificationSettingsKey("owner-a")), disabled: () => disabled, saves: () => saves };
+    value: () => client.getQueryData<typeof original>(notificationSettingsKey("owner-a")), disabled: () => disabled, saves: () => saves };
 }
 
 test("서버 응답 전 스위치를 즉시 표시하고 실제 저장 성공 후 확정한다", async () => {

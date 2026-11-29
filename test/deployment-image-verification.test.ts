@@ -23,7 +23,7 @@ case "$3:$5" in
 esac
 `, { mode: 0o700 });
   return spawnSync("sh", [helper, sha, "app", "ops"], {
-    env: { PATH: `${root}:${process.env.PATH}`, APP_REVISION: revision, OPS_REVISION: revision,
+    env: { NODE_ENV: "test", PATH: `${root}:${process.env.PATH}`, APP_REVISION: revision, OPS_REVISION: revision,
       VERIFICATION: "full-suite-v1", ...options },
     encoding: "utf8",
   });
