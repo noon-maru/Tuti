@@ -27,7 +27,7 @@ services:
         /app/pnpm-lock.yaml /app/.next /app/src/generated 2>/dev/null || true) &&
         su node -c 'pnpm dev --hostname 0.0.0.0'
     ports:
-      - "5080:3000"
+      - "127.0.0.1:5080:3000"
     volumes:
       - .:/app
       - ${FIREBASE_SERVICE_ACCOUNT_HOST_PATH:-/var/services/homes/Tutiadmin/.tuti-secrets/firebase/tuti-push-sender.json}:/run/secrets/tuti-firebase-service-account.json:ro
@@ -48,8 +48,6 @@ services:
     image: postgis/postgis:17-3.5
     container_name: tuti-dev-db
     restart: unless-stopped
-    ports:
-      - "55432:5432"
     env_file:
       - .env.development
     volumes:

@@ -141,6 +141,15 @@ sudo -n /usr/local/sbin/tuti-journal-moderation-purge
 운영 명령 스크립트를 변경한 뒤에는 위 설치 명령으로 root 소유 명령도 갱신해야
 새로운 배포 사전 검사가 실제 운영 명령에 적용된다.
 
+## 개발 서버 접속
+
+개발 앱은 NAS의 `127.0.0.1:5080`에만 게시하고, 원격 접속은 VS Code의 포트 전달을 사용한다.
+개발 DB는 호스트에 게시하지 않는다. 마이그레이션 등 Prisma 명령은 `app` 컨테이너 안에서 실행한다.
+
+```sh
+sudo docker compose -f docker-compose.dev.yml exec -T app pnpm exec prisma migrate status
+```
+
 ## 개발 화면 캡처 (`browser-qa`)
 
 NAS의 `source/browser-qa`에 있는 공용 Chromium 도구를 사용한다. Tuti Compose와 별개로
