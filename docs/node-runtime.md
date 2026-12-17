@@ -1,16 +1,18 @@
 # Node.js 실행 버전과 보안 업데이트
 
-## 프로젝트 기준 (2026-11-29)
+## 프로젝트 기준 (2026-12-18)
 
-- 버전: **26.13.1 (Lithium LTS)**, pnpm **11.2.2**. `.node-version`을 CI·개발 도구의 기준으로 사용한다.
-- 2026-11-11 보안 릴리스의 26.x 수정 버전인 26.13.1을 최소 기준으로 삼는다. HTTP/2·HTTPS/TLS·Undici 등 취약점의 실제 도달 가능성은 사용 기능에 따라 다르지만, 26.12.1을 최신 보안 기준으로 계속 허용하지 않는다.
+- 버전: **26.15.1 (Lithium LTS)**, pnpm **11.2.2**. `.node-version`을 CI·개발 도구의 기준으로 사용한다.
+- 26.15.1에서 수정된 `JSON.parse()` 메모리 손상 취약점 때문에 26.15.0과 그 이전 26.x 버전을 허용하지 않는다. 12월 9일 보안 릴리스인 26.15.0으로는 이 문제가 해결되지 않는다.
 - CVE-2026-111497(Node2Shell) 패치는 26.12.1에 포함됐다. 내장 Brotli 버전 문자열은 패치 후에도 1.2.0일 수 있으므로 문자열만 보고 미패치로 판단하지 않는다.
 - Docker의 base·runner·Android Node 복사 원본을 같은 버전으로 고정했다. Android 최종 Ubuntu 이미지에는 Node 26에 필요한 `libatomic1`도 설치한다.
-- package engines와 pnpm `engineStrict`로 다른 메이저·보안 기준 미달 버전의 설치를 막는다. `pnpm runtime:check`는 Node 26.13.1 이상 26.x 정식 버전만 허용한다.
+- package engines와 pnpm `engineStrict`로 다른 메이저·보안 기준 미달 버전의 설치를 막는다. `pnpm runtime:check`는 Node 26.15.1 이상 26.x 정식 버전만 허용한다.
 - 웹·Android·iOS·법적 절차/복원 시험 CI는 `.node-version`을 읽고 설치 전 버전을 검사한다. Actions의 웹 Docker 빌드는 `pull: true`를 사용한다. 로컬 운영 이미지 빌드는 현재 절차에서 사용하지 않는다.
 - builder·runner와 운영 배포 도구는 실제 실행 버전을 검사한다. 배포 도구 검사는 네트워크·운영 비밀정보 없이 후보 앱·작업 이미지에서 실행한다.
 
 ## NAS 로컬 도구
+
+아래는 과거 설치 기록이다. NAS 셸의 Node는 이미지와 별도로 교체해야 하며, 프로젝트 기준을 바꿔도 자동 갱신되지 않는다.
 
 2026-11-29 현재 계정의 별도 비공개 디렉터리에 공식 Node 26.13.1 Linux x64 배포 파일을 설치하고 공식 SHASUMS256과 비교했다. NAS 호환용 `libatomic.so.1`은 기존 사용자 전용 라이브러리를 그대로 사용하며 OS 라이브러리를 덮어쓰지 않았다. `.profile`에서 새 런타임을 우선하도록 했으며 pnpm 11.2.2는 기존 설치 경로에서 제공한다. 새 로그인 또는 `. "$HOME/.profile"` 후 `node --version`, `pnpm --version`, `pnpm runtime:check`로 확인한다. 기존 Node 24·26.12.1 설치 파일은 실행 중 프로세스와 복구를 위해 삭제하지 않았으며, 이들로 돌아가면 현재 보안 기준을 충족하지 않는다.
 
@@ -51,6 +53,8 @@
 - [26.12.1 보안 릴리스](https://nodejs.org/en/blog/release/v26.12.1)
 - [2026년 10월 보안 공지](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases)
 - [2026년 11월 보안 공지](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)
+- [2026년 12월 보안 공지](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+- [26.15.1 JSON 파서 취약점 수정 공지](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)
 - [공식 배포 버전·LTS·보안 릴리스 목록](https://nodejs.org/dist/index.json)
 - [공식 Node Docker 이미지의 의존성](https://github.com/nodejs/docker-node/blob/main/26/bookworm-slim/Dockerfile)
 - [러너 2.338.2의 번들 Node 버전](https://github.com/actions/runner/blob/v2.338.2/src/Misc/externals.sh)

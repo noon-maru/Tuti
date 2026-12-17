@@ -33,7 +33,7 @@ Tuti는 사진과 이야기로 **마디**를 남기고, 이를 **하루마디**�
 ## 개발 시작
 
 실행 기준은 [.node-version](.node-version), [package.json](./package.json)의 Node·pnpm 버전입니다.
-현재 Node 26.13.1 / pnpm 11.2.2이며 `pnpm runtime:check`로 확인합니다.
+현재 Node 26.15.1 / pnpm 11.2.2이며 `pnpm runtime:check`로 확인합니다.
 
 처음 설정하는 환경에서만 예제를 복사하고 실제 값을 채웁니다. 기존 환경 파일을 덮어쓰지 않습니다.
 

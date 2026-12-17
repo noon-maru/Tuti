@@ -1,4 +1,4 @@
-FROM node:26.13.1-bookworm-slim AS base
+FROM node:26.15.1-bookworm-slim AS base
 
 WORKDIR /app
 
@@ -78,7 +78,7 @@ RUN --network=none test "${#TUTI_BUILD_REVISION}" -eq 40 \
 LABEL com.tuti.verification="full-suite-v1"
 LABEL org.opencontainers.image.revision=$TUTI_BUILD_REVISION
 
-FROM node:26.13.1-bookworm-slim AS runner
+FROM node:26.15.1-bookworm-slim AS runner
 
 LABEL com.tuti.harumadi-layout="automatic"
 
