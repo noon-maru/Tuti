@@ -118,6 +118,11 @@ if (a[0] === 'exec') {
   }
   if (a.includes('test') && a.includes('-r')) process.exit(a.includes('--user') && a.includes('0:0') ? 0 : 1);
   if (a.includes('pg_restore') && (!a.includes('--user') || !a.includes('0:0'))) { console.error('could not open input file: Permission denied'); process.exit(1); }
+  if (a.includes('psql') && a.includes('-Atq') && fs.readFileSync(0, 'utf8').includes('isolated-postgres-upgrade-check')) {
+    if (process.env.FAIL_MODE === 'upgrade-check') process.exit(1);
+    console.log('{"stage":"isolated-postgres-upgrade-check","spatialQueryVerified":true}');
+    process.exit(0);
+  }
   if (a.includes('pg_restore') && process.env.FAIL_RESTORE === 'true' && a[a.indexOf('--section') + 1] === process.env.FAIL_SECTION) {
     if (process.env.FAIL_MODE === 'space') {
       const logDir = fs.readFileSync(path.join(root, 'pglogpath'), 'utf8');
@@ -157,7 +162,7 @@ process.exit(1);
     .replace(/available_disk_kb="\$\(df[^\n]+/, 'available_disk_kb="83886080"');
   const wrapper = join(root, "wrapper.sh");
   await writeFile(wrapper, source);
-  const run = (fail: boolean, mode = "exists", profile: boolean | "core" = false, section = "pre-data") => spawnSync("sh", [wrapper, "20261020-233213", ...(profile === "core" ? ["--core-test"] : profile ? ["--profile"] : [])], { env: { ...process.env, MOCK_RESTORE_ROOT: root, FAIL_RESTORE: String(fail), FAIL_MODE: mode, FAIL_SECTION: section }, encoding: "utf8", timeout: 15000 });
+  const run = (fail: boolean, mode = "exists", profile: boolean | "core" | "upgrade" = false, section = "pre-data") => spawnSync("sh", [wrapper, "20261020-233213", ...(profile === "upgrade" ? ["--postgres-upgrade-check"] : profile === "core" ? ["--core-test"] : profile ? ["--profile"] : [])], { env: { ...process.env, MOCK_RESTORE_ROOT: root, FAIL_RESTORE: String(fail), FAIL_MODE: mode, FAIL_SECTION: section }, encoding: "utf8", timeout: 15000 });
   const success = run(false);
   assert.equal(success.status, 0, success.stdout + success.stderr);
   assert.match(success.stdout, /sandboxResourcesRemoved.*true/);
@@ -209,5 +214,16 @@ process.exit(1);
   assert.equal(coreFailure.status, 1, coreFailure.stdout + coreFailure.stderr);
   assert.match(coreFailure.stderr, /core-dump-create/);
   assert.match(coreFailure.stdout, /sandboxResourcesRemoved.*true/);
+  const upgrade = run(false, "exists", "upgrade");
+  assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
+  assert.match(upgrade.stdout, /isolated-postgres-upgrade-check.*spatialQueryVerified.*true/);
+  assert.match(upgrade.stdout, /sandboxResourcesRemoved.*true/);
+  const upgradeFailure = run(false, "upgrade-check", "upgrade");
+  assert.equal(upgradeFailure.status, 1, upgradeFailure.stdout + upgradeFailure.stderr);
+  assert.match(upgradeFailure.stderr, /isolated-postgres-upgrade-check/);
+  assert.doesNotMatch(upgradeFailure.stdout, /testObjectsVerified/);
+  assert.match(upgradeFailure.stdout, /sandboxResourcesRemoved.*true/);
+  const allCalls = await readFile(join(root, "calls"), "utf8");
+  assert.match(allCalls, /postgis\/postgis:17-3\.7@sha256:[a-f0-9]{64}/);
   assert.deepEqual(await readdir(join(root, "restore-tests")), []);
 });

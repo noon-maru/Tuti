@@ -3,12 +3,24 @@ set -eu
 PATH="/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH"
 export PATH
 if [ "$(id -u)" != 0 ] || [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-  echo "사용법: sudo sh scripts/ops/tuti-prod-backup-restore-test YYYYMMDD-HHMMSS [--profile|--core-test|--from-core]" >&2; exit 1
+  echo "사용법: sudo sh scripts/ops/tuti-prod-backup-restore-test YYYYMMDD-HHMMSS [--profile|--core-test|--from-core|--postgres-upgrade-check]" >&2; exit 1
 fi
 profile=false
 core_test=false
 from_core=false
-case "${2:-}" in "") ;; --profile) profile=true ;; --core-test) core_test=true ;; --from-core) from_core=true ;; *) exit 1 ;; esac
+postgres_upgrade_check=false
+pg_image=postgis/postgis:17-3.5
+case "${2:-}" in
+  "") ;;
+  --profile) profile=true ;;
+  --core-test) core_test=true ;;
+  --from-core) from_core=true ;;
+  --postgres-upgrade-check)
+    postgres_upgrade_check=true
+    pg_image=postgis/postgis:17-3.7@sha256:d597b3261d5dd0ef4d54ad303c50f636b4a129a5c597b91414ebd795afedde17
+    ;;
+  *) exit 1 ;;
+esac
 backup_id="$1"
 if ! printf '%s\n' "$backup_id" | LC_ALL=C grep -Eq '^[0-9]{8}-[0-9]{6}$'; then exit 1; fi
 project_dir="/var/services/homes/Tutiadmin/source/Tuti"
@@ -50,12 +62,12 @@ else
   available_disk_kb="$(df -Pk "$disk_root" | awk 'NR == 2 { print $4 }')"
   if [ "${available_disk_kb:-0}" -lt 67108864 ]; then echo "시험 볼륨의 여유 공간 64GiB 이상이 필요합니다." >&2; exit 1; fi
 fi
-for image in tuti:ops postgis/postgis:17-3.5 dxflrs/garage:v2.3.0; do
+for image in tuti:ops "$pg_image" dxflrs/garage:v2.3.0; do
   docker image inspect "$image" >/dev/null
   volumes="$(docker image inspect --format '{{range $key, $value := .Config.Volumes}}{{println $key}}{{end}}' "$image")"
   for volume in $volumes; do
     case "$image:$volume" in
-      postgis/postgis:17-3.5:/var/lib/postgresql/data | dxflrs/garage:v2.3.0:/var/lib/garage | dxflrs/garage:v2.3.0:/var/lib/garage/meta | dxflrs/garage:v2.3.0:/var/lib/garage/data) ;;
+      "$pg_image:/var/lib/postgresql/data" | dxflrs/garage:v2.3.0:/var/lib/garage | dxflrs/garage:v2.3.0:/var/lib/garage/meta | dxflrs/garage:v2.3.0:/var/lib/garage/data) ;;
       *) echo "예상하지 못한 이미지 볼륨 선언입니다. 시험을 시작하지 않습니다." >&2; exit 1 ;;
     esac
   done
@@ -72,7 +84,7 @@ limits() {
 if [ "$profile" = true ]; then
   # TOC는 표준 출력 파이프 안에서 집계만 한다. 테이블명·본문·실제 데이터는 출력하지 않는다.
   if ! limits 128m --rm --network none -v "$backup_dir:/backup:ro" \
-    --entrypoint bash postgis/postgis:17-3.5 -o pipefail -c '
+    --entrypoint bash "$pg_image" -o pipefail -c '
       set -eu
       size=$(stat -c %s /backup/postgres.dump)
       printf "{\"scope\":\"backup-archive-profile-only\",\"archiveBytes\":%s,\"restorePerformed\":false}\n" "$size"
@@ -142,8 +154,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-pg_uid="$(limits 128m --rm --network none --entrypoint id postgis/postgis:17-3.5 -u postgres)"
-pg_gid="$(limits 128m --rm --network none --entrypoint id postgis/postgis:17-3.5 -g postgres)"
+pg_uid="$(limits 128m --rm --network none --entrypoint id "$pg_image" -u postgres)"
+pg_gid="$(limits 128m --rm --network none --entrypoint id "$pg_image" -g postgres)"
 case "$pg_uid:$pg_gid" in *[!0-9:]* | :*) exit 1 ;; esac
 install -d -m 0700 -o "$pg_uid" -g "$pg_gid" "$scratch/pglogs"
 db_scratch="$(mktemp -d "$disk_root/run.XXXXXXXX")"
@@ -160,7 +172,7 @@ limits 1536m --detach --name "$pg_name" --label "tuti.restore-test=$test_id" --n
   --tmpfs /tmp:rw,nosuid,nodev,size=32m \
   -v "$scratch/pglogs:/sandbox-logs" \
   -e POSTGRES_DB=postgres -e POSTGRES_HOST_AUTH_METHOD=trust \
-  postgis/postgis:17-3.5 postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql \
+  "$pg_image" postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql \
   -c shared_buffers=128MB -c max_connections=8 -c maintenance_work_mem=128MB \
   -c max_parallel_maintenance_workers=0 -c max_wal_size=1GB -c min_wal_size=128MB -c logging_collector=on \
   -c log_directory=/sandbox-logs -c log_filename=postgres.log -c log_error_verbosity=terse \
@@ -267,6 +279,34 @@ done
 rm "$scratch/restore-active"
 printf '{"stage":"isolated-postgres-restore","status":"completed","elapsedSeconds":%s}\n' "$(( $(date +%s) - restore_started_at ))"
 restore_db=restore_test
+if [ "$postgres_upgrade_check" = true ]; then
+  stage="isolated-postgres-upgrade-check"
+  if ! timeout 45 docker exec -i "$pg_name" psql --host /var/run/postgresql --port 5432 --no-psqlrc -U postgres -d "$restore_db" -Atq -v ON_ERROR_STOP=1 2> "$scratch/upgrade-query.log" <<'SQL'
+BEGIN READ ONLY;
+SET LOCAL statement_timeout = '30s';
+DO $check$
+BEGIN
+  IF current_setting('server_version_num')::integer NOT BETWEEN 170012 AND 179999 THEN
+    RAISE EXCEPTION 'Unexpected PostgreSQL release';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis' AND extversion LIKE '3.7.%') THEN
+    RAISE EXCEPTION 'Unexpected PostGIS release';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.places
+    WHERE is_active AND ST_DWithin(location::geography, ST_SetSRID(ST_MakePoint(126.978, 37.5665), 4326)::geography, 100000)
+      AND ST_Distance(location::geography, ST_SetSRID(ST_MakePoint(126.978, 37.5665), 4326)::geography) >= 0
+  ) THEN
+    RAISE EXCEPTION 'Spatial recommendation smoke check failed';
+  END IF;
+END
+$check$;
+SELECT json_build_object('stage', 'isolated-postgres-upgrade-check', 'postgres', current_setting('server_version'),
+  'postgis', (SELECT extversion FROM pg_extension WHERE extname = 'postgis'), 'spatialQueryVerified', true);
+COMMIT;
+SQL
+  then exit 1; fi
+fi
 if [ "$core_test" = true ]; then
   core_started_at="$(date +%s)"
   stage="core-source-snapshot"

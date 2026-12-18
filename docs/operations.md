@@ -401,8 +401,20 @@ FK CONSTRAINT 항목 수만 집계한다. 식별자·내용은 출력하지 않�
 sudo sh scripts/ops/tuti-prod-backup-restore-test 20261020-233213 --profile
 ```
 
+PostgreSQL 17 패치와 PostGIS 3.7 조합의 전환 사전 검증에는 운영 전체 백업 ID를 지정한다.
+후보 이미지의 Linux amd64 다이제스트를 고정하며, 이미지 다운로드와 시험은 분리한다.
+
+```sh
+sudo docker pull postgis/postgis:17-3.7@sha256:d597b3261d5dd0ef4d54ad303c50f636b4a129a5c597b91414ebd795afedde17
+sudo sh scripts/ops/tuti-prod-backup-restore-test 실제전체백업ID --postgres-upgrade-check
+```
+
+이 모드는 새 임시 DB에 논리 복원한 뒤 PostgreSQL 17.12 이상·PostGIS 3.7과 공개 장소의 공간 거리 질의를 확인하고,
+기존 기록·사진·PDF 검사와 시험 자원 정리를 이어서 실행한다. 운영 이미지를 교체하거나 운영 볼륨을 재사용하지 않는다.
+공간 질의 검사는 추천 API 전체나 최종 운영 전환을 검증한 것으로 간주하지 않는다.
+
 - 지정 사본의 무결성 검사를 먼저 통과해야 한다. 소스가 커밋되어 있고 수정되지 않은 경우만 실행한다.
-- 캐시된 PostgreSQL 17·PostGIS, Garage 2.3.0, ops 이미지만 사용한다. 이미지 다운로드나 빌드는 하지 않는다.
+- 캐시된 PostgreSQL 17·PostGIS(기본 3.5, 전환 사전 검증 3.7), Garage 2.3.0, ops 이미지만 사용한다. 시험 도구에서 이미지 다운로드나 빌드는 하지 않는다.
 - PostgreSQL·Garage는 각각 `--network none`으로 생성한다. 검사 프로세스만 격리 Garage의
   네트워크 네임스페이스를 공유하며, 고정 localhost로 접근한다. 호스트 포트·운영 네트워크·Docker 소켓을 연결하지 않는다.
 - 운영 환경변수·푸시·메일·원장 키를 전달하지 않는다. 고정 시험 자격증명은 외부에서 접근 불가능한
