@@ -409,7 +409,8 @@ sudo docker pull postgis/postgis:17-3.7@sha256:d597b3261d5dd0ef4d54ad303c50f636b
 sudo sh scripts/ops/tuti-prod-backup-restore-test 실제전체백업ID --postgres-upgrade-check
 ```
 
-이 모드는 새 임시 DB에 논리 복원한 뒤 PostgreSQL 17.12 이상·PostGIS 3.7과 공개 장소의 공간 거리 질의를 확인하고,
+이 모드는 복원 전에 전체 백업에 기록된 확장과 후보 DB에서 제공하는 확장을 대조하고, 누락 시 중단한다.
+새 임시 DB에 논리 복원한 뒤 PostgreSQL 17.12 이상·PostGIS 3.7과 공개 장소의 공간 거리 질의를 확인하고,
 기존 기록·사진·PDF 검사와 시험 자원 정리를 이어서 실행한다. 운영 이미지를 교체하거나 운영 볼륨을 재사용하지 않는다.
 공간 질의 검사는 추천 API 전체나 최종 운영 전환을 검증한 것으로 간주하지 않는다.
 

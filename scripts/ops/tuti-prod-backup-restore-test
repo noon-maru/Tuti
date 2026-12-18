@@ -227,6 +227,29 @@ fi
 printf '{"stage":"isolated-archive-access","serverUserCanReadArchive":%s,"restoreClientUser":"root","databaseRole":"postgres","archiveAccessMode":"read-only-bind"}\n' "$server_user_can_read"
 stage="isolated-empty-database"
 if ! timeout 30 docker exec "$pg_name" createdb --host /var/run/postgresql --port 5432 --username postgres --template template0 restore_test > "$scratch/create.log" 2>&1; then exit 1; fi
+if [ "$postgres_upgrade_check" = true ]; then
+  stage="isolated-extension-preflight"
+  # 확장 이름만 추출한다. 전체 아카이브 목록과 서버 로그는 출력하지 않는다.
+  if ! timeout 30 docker exec --user 0:0 "$pg_name" pg_restore --list /backup/postgres.dump > "$scratch/archive-toc" 2> "$scratch/extension-check.log"; then exit 1; fi
+  if ! timeout 30 docker exec "$pg_name" psql --host /var/run/postgresql --port 5432 --no-psqlrc -U postgres -d restore_test -Atq -v ON_ERROR_STOP=1 \
+    -c 'SELECT name FROM pg_available_extensions ORDER BY name' > "$scratch/available-extensions" 2> "$scratch/extension-check.log"; then exit 1; fi
+  if ! LC_ALL=C awk '
+    FILENAME == ARGV[1] { available[$0] = 1; next }
+    $1 ~ /^[0-9]+;$/ && $4 == "EXTENSION" && $5 == "-" { required[$6] = 1 }
+    END {
+      for (extension in required) {
+        if (extension in available) continue
+        missing++
+        if (extension == "postgis_tiger_geocoder" || extension == "address_standardizer" || extension == "address_standardizer_data_us" || extension == "postgis" || extension == "postgis_topology")
+          printf "{\"stage\":\"isolated-extension-preflight\",\"missingKnownExtension\":\"%s\"}\n", extension
+        else unknown++
+      }
+      printf "{\"stage\":\"isolated-extension-preflight\",\"missingExtensions\":%d,\"unknownNamesSuppressed\":%d}\n", missing, unknown
+      if (missing) exit 1
+    }
+  ' "$scratch/available-extensions" "$scratch/archive-toc"; then exit 1; fi
+  rm "$scratch/archive-toc" "$scratch/available-extensions"
+fi
 stage="isolated-postgres-restore"
 restore_started_at="$(date +%s)"
 restore_deadline=$((restore_started_at + 1800))
