@@ -128,6 +128,10 @@ if (a[0] === 'exec') {
       const logDir = fs.readFileSync(path.join(root, 'pglogpath'), 'utf8');
       fs.writeFileSync(path.join(logDir, 'postgres.log'), 'PANIC: private-path No space left on device');
       console.error('pg_restore: server closed the connection unexpectedly: private-row');
+    } else if (process.env.FAIL_MODE === 'extension') {
+      console.error('pg_restore: error: could not execute query: ERROR: could not load library "private-path": cannot open shared object file: No such file or directory');
+    } else if (process.env.FAIL_MODE === 'socket') {
+      console.error('pg_restore: error: connection to server on socket "private-path" failed: No such file or directory');
     } else console.error('ERROR: private-row already exists');
     process.exit(1);
   }
@@ -180,6 +184,13 @@ process.exit(1);
   assert.match(space.stderr, /SANDBOX_SPACE_EXHAUSTED/);
   assert.doesNotMatch(space.stderr + space.stdout, /private-path|private-row/);
   assert.match(space.stdout, /sandboxResourcesRemoved.*true/);
+  for (const [kind, reason] of [["extension", "EXTENSION_UNAVAILABLE"], ["socket", "SANDBOX_SOCKET_UNAVAILABLE"]]) {
+    const diagnostic = run(true, kind, "upgrade");
+    assert.equal(diagnostic.status, 1, diagnostic.stdout + diagnostic.stderr);
+    assert.ok(diagnostic.stderr.includes(reason));
+    assert.doesNotMatch(diagnostic.stderr + diagnostic.stdout, /private-path/);
+    assert.match(diagnostic.stdout, /sandboxResourcesRemoved.*true/);
+  }
   const oom = run(true, "oom");
   assert.equal(oom.status, 1, oom.stdout + oom.stderr);
   assert.match(oom.stderr, /SANDBOX_MEMORY_EXHAUSTED/);

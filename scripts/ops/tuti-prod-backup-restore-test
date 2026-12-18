@@ -253,6 +253,7 @@ else
   fi
   # 원문·테이블명·행 내용은 출력하지 않고 정적인 오류 분류만 남긴다.
   matches_restore_error() { LC_ALL=C grep -qi "$1" "$scratch/restore.log" "$scratch/pglogs/postgres.log" 2>/dev/null; }
+  matches_restore_client_error() { LC_ALL=C grep -qi "$1" "$scratch/restore.log" 2>/dev/null; }
   restore_reason=UNCLASSIFIED_RESTORE_ERROR
   if [ -f "$scratch/disk-limit" ]; then restore_reason=SANDBOX_DISK_BUDGET_EXCEEDED
   elif [ "$restore_status" = 124 ]; then restore_reason=RESTORE_TIMEOUT
@@ -263,10 +264,13 @@ else
   elif matches_restore_error 'database .* does not exist'; then restore_reason=SANDBOX_DATABASE_MISSING
   elif matches_restore_error 'password authentication failed\|no pg_hba.conf entry\|Peer authentication failed'; then restore_reason=SANDBOX_AUTHENTICATION_FAILED
   elif matches_restore_error 'remaining connection slots\|too many clients'; then restore_reason=SANDBOX_CONNECTION_LIMIT
-  elif matches_restore_error 'No such file or directory\|Connection refused'; then restore_reason=SANDBOX_SOCKET_UNAVAILABLE
   elif matches_restore_error 'could not open input file.*[Pp]ermission denied'; then restore_reason=ARCHIVE_READ_PERMISSION_DENIED
+  elif matches_restore_error 'could not open input file.*No such file or directory'; then restore_reason=ARCHIVE_FILE_MISSING
   elif matches_restore_error 'permission denied\|must be owner\|must be superuser'; then restore_reason=DATABASE_PERMISSION_ERROR
-  elif matches_restore_error 'extension.*not available\|could not open extension\|could not access file'; then restore_reason=EXTENSION_UNAVAILABLE
+  elif matches_restore_error 'extension.*not available\|could not open extension\|could not access file.*\$libdir\|could not load library\|cannot open shared object file\|undefined symbol'; then restore_reason=EXTENSION_UNAVAILABLE
+  elif matches_restore_error 'collation.*does not exist\|collation.*version mismatch\|collation.*not supported\|invalid LC_\|invalid locale name'; then restore_reason=DATABASE_LOCALE_INCOMPATIBLE
+  elif matches_restore_client_error 'connection to server on socket.\{0,300\}\(No such file or directory\|Connection refused\)'; then restore_reason=SANDBOX_SOCKET_UNAVAILABLE
+  elif matches_restore_error 'No such file or directory'; then restore_reason=RESTORE_FILE_MISSING
   elif matches_restore_error 'unsupported version\|invalid archive\|unexpected end of file'; then restore_reason=ARCHIVE_RESTORE_FORMAT_ERROR
   elif matches_restore_error 'unrecognized configuration parameter'; then restore_reason=DATABASE_SETTING_UNSUPPORTED
   elif matches_restore_error 'duplicate key value'; then restore_reason=DUPLICATE_DATA
