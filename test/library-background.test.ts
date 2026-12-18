@@ -9,7 +9,9 @@ test("책장만 웜 화이트를 쓰고 공용 내비게이션의 기본 바탕�
   assert.match(home, /background: var\(--library-background\)/);
   assert.match(home, /--library-background: \$\{palette.surface.library\}/);
   assert.match(home, /--main-navigation-background: var\(--library-background\)/);
-  assert.match(navigation, /background: var\(--main-navigation-background, var\(--color-surface\)\)/);
+  assert.match(navigation, /--navigation-glass-base: var\(--main-navigation-background, var\(--color-surface\)\)/);
+  assert.match(navigation, /background-color: var\(--navigation-glass-base\)/);
+  assert.match(navigation, /color-mix\(in srgb, var\(--navigation-glass-base\) \d+%, transparent\)/);
   assert.doesNotMatch(home, /--color-surface:/);
   const rgb = palette.surface.library.slice(1).match(/../g)!.map(value => parseInt(value, 16));
   assert.equal(palette.surface.library, "#FCFBFA");

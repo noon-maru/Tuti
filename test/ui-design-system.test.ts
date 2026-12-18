@@ -145,5 +145,12 @@ test("홈 생성과 나의 마디는 직접 보이고 PDF와 설정은 상단 �
   assert.match(source("src/features/tuti/components/MainMenu.tsx"), /<MoreVertical size=\{22\} aria-hidden="true"/);
   assert.doesNotMatch(home, /LibraryLinks|ArchiveMenu|const IconButton/);
   assert.match(home, /<\/ShelfScroll>\s*<MainNavigation active="harumadi"/);
-  assert.match(source("src/features/tuti/components/MainNavigation.tsx"), /border-top: 1px solid var\(--color-border\)/);
+});
+
+test("플로팅 하단 바는 유리 효과와 접근성 대체 스타일을 공유한다", () => {
+  const navigation = source("src/features/tuti/components/MainNavigation.tsx");
+  assert.doesNotMatch(navigation, /border-top: 1px solid var\(--color-border\)/);
+  assert.match(navigation, /backdrop-filter: blur\(/);
+  assert.match(navigation, /prefers-reduced-transparency: reduce[\s\S]*?background-color: var\(--navigation-glass-base\)[\s\S]*?backdrop-filter: none/);
+  assert.match(navigation, /prefers-reduced-motion: reduce[\s\S]*?transition: none/);
 });
