@@ -416,6 +416,13 @@ sudo sh scripts/ops/tuti-prod-backup-restore-test 실제전체백업ID --postgre
 Tiger Geocoder 누락이 확인되고 운영 DB의 의존성을 별도 확인했다면, 격리 시험에서만
 `--postgres-upgrade-without-tiger`를 쓸 수 있다. 백업 파일을 편집하지 않고 복원 목록에서
 확장 선언과 주석만 빼며, 그 외 Tiger 관련 항목이 발견되면 복원 전에 중단한다.
+그 외 항목이 확인됐다면 누락시키지 않는다. 다음 이미지는 같은 기본 이미지에 PGDG의 별도 Tiger 확장을 설치하며,
+`--postgres-upgrade-with-tiger`는 필터링하지 않은 전체 백업으로 시험한다. 빌드 문맥에 저장소나 env를 넣지 않는다.
+
+```sh
+sudo docker build -t tuti:postgres17-postgis37-tiger2025.2 - < scripts/ops/Dockerfile.postgres-upgrade-tiger
+sudo sh scripts/ops/tuti-prod-backup-restore-test 실제전체백업ID --postgres-upgrade-with-tiger
+```
 
 - 지정 사본의 무결성 검사를 먼저 통과해야 한다. 소스가 커밋되어 있고 수정되지 않은 경우만 실행한다.
 - 캐시된 PostgreSQL 17·PostGIS(기본 3.5, 전환 사전 검증 3.7), Garage 2.3.0, ops 이미지만 사용한다. 시험 도구에서 이미지 다운로드나 빌드는 하지 않는다.

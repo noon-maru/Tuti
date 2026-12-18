@@ -3,7 +3,7 @@ set -eu
 PATH="/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH"
 export PATH
 if [ "$(id -u)" != 0 ] || [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-  echo "사용법: sudo sh scripts/ops/tuti-prod-backup-restore-test YYYYMMDD-HHMMSS [--profile|--core-test|--from-core|--postgres-upgrade-check|--postgres-upgrade-without-tiger]" >&2; exit 1
+  echo "사용법: sudo sh scripts/ops/tuti-prod-backup-restore-test YYYYMMDD-HHMMSS [--profile|--core-test|--from-core|--postgres-upgrade-check|--postgres-upgrade-without-tiger|--postgres-upgrade-with-tiger]" >&2; exit 1
 fi
 profile=false
 core_test=false
@@ -20,6 +20,10 @@ case "${2:-}" in
     postgres_upgrade_check=true
     if [ "$2" = --postgres-upgrade-without-tiger ]; then omit_tiger=true; fi
     pg_image=postgis/postgis:17-3.7@sha256:d597b3261d5dd0ef4d54ad303c50f636b4a129a5c597b91414ebd795afedde17
+    ;;
+  --postgres-upgrade-with-tiger)
+    postgres_upgrade_check=true
+    pg_image=tuti:postgres17-postgis37-tiger2025.2
     ;;
   *) exit 1 ;;
 esac
@@ -356,7 +360,9 @@ BEGIN
 END
 $check$;
 SELECT json_build_object('stage', 'isolated-postgres-upgrade-check', 'postgres', current_setting('server_version'),
-  'postgis', (SELECT extversion FROM pg_extension WHERE extname = 'postgis'), 'spatialQueryVerified', true);
+  'postgis', (SELECT extversion FROM pg_extension WHERE extname = 'postgis'),
+  'tigerGeocoder', (SELECT extversion FROM pg_extension WHERE extname = 'postgis_tiger_geocoder'),
+  'spatialQueryVerified', true);
 COMMIT;
 SQL
   then exit 1; fi

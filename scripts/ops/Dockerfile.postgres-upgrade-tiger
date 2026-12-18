@@ -1,0 +1,8 @@
+FROM postgis/postgis:17-3.7@sha256:d597b3261d5dd0ef4d54ad303c50f636b4a129a5c597b91414ebd795afedde17
+
+# PostGIS 3.7 ships Tiger separately. Use the signed PGDG repository already in the base image.
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends --no-remove postgresql-17-postgis-tiger-geocoder=2025.2-2.pgdg13+1; \
+    test -r /usr/share/postgresql/17/extension/postgis_tiger_geocoder.control; \
+    rm -rf /var/lib/apt/lists/*
