@@ -1,0 +1,225 @@
+#!/bin/sh
+set -eu
+PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH
+export PATH
+umask 077
+
+if [ "$(id -u)" != 0 ] || [ "$#" != 1 ] || { [ "$1" != --check ] && [ "$1" != --apply ]; }; then
+  echo '사용법: sudo sh scripts/ops/tuti-prod-postgres-cutover --check|--apply' >&2
+  exit 1
+fi
+mode="$1"
+cd /var/services/homes/Tutiadmin/source/Tuti
+project_dir="$(pwd -P)"
+old_image=sha256:fe65a516cb952d1e4d2d59cfac457475402265fc072167b649435dbb07bf9507
+old_volume=tuti-prod_tuti_prod_postgres
+new_image=tuti:postgres17-postgis37-tiger2025.2
+new_image_id=sha256:90492f25ed9f8e4dbb72b623e995fabc5ed2b7a10752639a58f78764864328ef
+new_volume=tuti-prod_pg17_postgis37_20261218
+candidate=tuti-postgres-cutover-candidate
+env_file="$project_dir/.env.production"
+backup_root=/volume1/tuti/backups/full
+state_dir="$project_dir/.ops-state"
+for source in scripts/ops/tuti-prod-postgres-cutover docker-compose.prod.yml scripts/ops/tuti-prod-backup scripts/ops/tuti-planned-container-stop; do
+  git -c safe.directory="$project_dir" ls-files --error-unmatch "$source" >/dev/null 2>&1
+  git -c safe.directory="$project_dir" diff --quiet HEAD -- "$source"
+done
+[ -f "$env_file" ] && [ ! -L "$env_file" ] && [ ! -L "$state_dir" ] || exit 1
+unset TUTI_PROD_DB_IMAGE TUTI_PROD_DB_VOLUME_NAME TUTI_FULL_BACKUP_ROOT
+db_signature() {
+  docker inspect --format '{{.Image}}|{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Type}}:{{.Name}}{{end}}{{end}}' tuti-prod-db
+}
+compose() { docker compose --env-file .env.production -f docker-compose.prod.yml "$@"; }
+check_config() {
+  compose config --format json 2>/dev/null | jq -e --arg image "$1" --arg volume "$2" '
+    .services.db.image == $image and .volumes.tuti_prod_postgres.name == $volume
+  ' >/dev/null
+}
+preflight() {
+  [ ! -e "$state_dir/restore-privacy/pending.env" ] && [ ! -e "$state_dir/privacy-activation/pending" ] || return 1
+  [ "$(db_signature)" = "$old_image|volume:$old_volume" ] || return 1
+  [ "$(docker image inspect --format '{{.Id}}' "$new_image")" = "$new_image_id" ] || return 1
+  [ "$(docker image inspect --format '{{.Id}}' postgis/postgis:17-3.5)" = "$old_image" ] || return 1
+  ! docker volume inspect "$new_volume" >/dev/null 2>&1 || return 1
+  ! docker container inspect "$candidate" >/dev/null 2>&1 || return 1
+  check_config postgis/postgis:17-3.5 "$old_volume" || return 1
+  if grep -Eq '^[[:space:]]*(export[[:space:]]+)?TUTI_PROD_DB_(IMAGE|VOLUME_NAME)[[:space:]]*=' "$env_file"; then return 1; fi
+  [ "$(docker inspect --format '{{.State.Running}}' tuti-prod)" = true ] || return 1
+  [ "$(docker info --format '{{.MemoryLimit}}')" = true ] || return 1
+  [ "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)" -ge 4194304 ] || return 1
+  [ "$(df -Pk /volume1/tuti | awk 'NR==2 {print $4}')" -ge 67108864 ] || return 1
+  [ -f "$state_dir/ops-workers/enabled" ] || return 1
+  sh scripts/ops/tuti-planned-container-stop --check >/dev/null || return 1
+}
+exec 9>"$state_dir/maintenance.lock"
+/usr/bin/flock --exclusive --nonblock 9 || { echo '이미 유지보수 작업이 진행 중입니다.' >&2; exit 1; }
+if ! preflight; then echo 'DB 전환 사전 조건 불일치. 운영 앱을 중지하지 않았습니다.' >&2; exit 1; fi
+echo '{"stage":"postgres-cutover-preflight","status":"passed","oldVolumePreserved":true}'
+[ "$mode" = --apply ] || exit 0
+
+state="$(mktemp -d "$state_dir/postgres-cutover.XXXXXXXX")"
+install -d -o root -g root -m 0700 "$state_dir/maintenance"
+marker="$state_dir/maintenance/$$"
+app_paused=false
+env_changed=false
+app_start_attempted=false
+completed=false
+candidate_created=false
+stage=prepare
+app_id="$(docker inspect --format '{{.Id}}' tuti-prod)"
+wait_ready() {
+  for unused in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if curl -fsS --max-time 5 'http://127.0.0.1:5050/api/health?scope=readiness' | jq -e '.status == "ok"' >/dev/null 2>&1; then return 0; fi
+    sleep 3
+  done
+  return 1
+}
+cleanup() {
+  result="$?"
+  trap - EXIT INT TERM HUP
+  set +e
+  rm -f -- "$state/candidate.env" "$marker"
+  if [ "$candidate_created" = true ] && [ "$(docker inspect --format '{{index .Config.Labels "tuti.postgres-cutover"}}' "$candidate" 2>/dev/null)" = "$state" ]; then
+    docker rm -f "$candidate" >/dev/null 2>&1
+  fi
+  if [ "$completed" != true ]; then
+    printf '전환 중단: stage=%s, 상태 디렉터리=%s\n' "$stage" "$state" >&2
+    if [ "$app_start_attempted" = true ]; then
+      echo '앱이 새 DB에 썼을 수 있어 자동으로 기존 볼륨으로 돌아가지 않습니다. 새 DB를 보존하고 운영 상태를 확인하세요.' >&2
+    elif [ "$app_paused" = true ]; then
+      if [ "$env_changed" = true ]; then
+        if ! cmp -s "$env_file" "$state/production.env.applied" ||
+          ! cp -a "$state/production.env.before" "$state/production.env.rollback" ||
+          ! mv -f "$state/production.env.rollback" "$env_file" ||
+          ! compose up -d --no-deps --no-build --pull never db >> "$state/private.log" 2>&1; then
+          echo '자동 롤백을 완료하지 못했습니다. 앱은 중지 상태로 유지합니다.' >&2; exit 1
+        fi
+      fi
+      if [ "$(db_signature)" = "$old_image|volume:$old_volume" ] &&
+         /usr/local/sbin/tuti-ops-workers --refresh-locked >> "$state/private.log" 2>&1 &&
+         docker start "$app_id" >> "$state/private.log" 2>&1 && wait_ready; then
+        echo '기존 DB와 앱으로 복귀했습니다.'
+      else
+        echo '기존 앱 복구를 확인하지 못했습니다. 관리자 점검이 필요합니다.' >&2
+      fi
+    fi
+  fi
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+cp -a "$env_file" "$state/production.env.before"
+cp -a "$env_file" "$state/production.env.next"
+printf '\nTUTI_PROD_DB_IMAGE=%s\nTUTI_PROD_DB_VOLUME_NAME=%s\n' "$new_image" "$new_volume" >> "$state/production.env.next"
+cp -a "$state/production.env.next" "$state/production.env.applied"
+# Compose 구성이 바뀌면 상시 워커의 구성 해시도 갱신해야 백업을 시작할 수 있다.
+/usr/local/sbin/tuti-ops-workers --refresh-locked > "$state/private.log" 2>&1
+docker exec tuti-prod-db sh -eu -c '
+  for name in POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD; do
+    eval "value=\${$name}"
+    [ -n "$value" ] && [ "$(printf "%s" "$value" | wc -l)" -eq 0 ] || exit 1
+    printf "%s=%s\n" "$name" "$value"
+  done' > "$state/candidate.env" 2>> "$state/private.log"
+docker volume create --label com.docker.compose.project=tuti-prod --label com.docker.compose.volume=tuti_prod_postgres "$new_volume" >/dev/null
+stage=candidate-start
+candidate_created=true
+docker run -d --name "$candidate" --label "tuti.postgres-cutover=$state" --network none --memory 2g --shm-size 256m \
+  --env-file "$state/candidate.env" --mount "type=volume,source=$new_volume,target=/var/lib/postgresql/data" \
+  "$new_image_id" postgres -c listen_addresses= -c maintenance_work_mem=128MB >> "$state/private.log" 2>&1
+rm -f -- "$state/candidate.env"
+db_sql() { docker exec -i "$1" sh -eu -c 'exec psql -X -Atq -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; }
+for unused in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  if docker exec "$candidate" sh -c '[ "$(cat /proc/1/comm)" = postgres ] && pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then break; fi
+  sleep 3
+done
+db_sql "$candidate" 2>> "$state/private.log" <<'SQL' | grep -qx t
+SELECT current_setting('server_version_num')::int BETWEEN 170012 AND 179999
+  AND current_database() NOT IN ('postgres', 'template0', 'template1', 'tuti_cutover_restore');
+SQL
+# 이 논리 백업은 클러스터 전역의 별도 데이터베이스와 로그인 역할을 옮기지 않는다.
+db_sql tuti-prod-db 2>> "$state/private.log" <<'SQL' | grep -qx t
+SELECT NOT EXISTS (SELECT 1 FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres', current_database()))
+  AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolcanlogin AND rolname <> current_user);
+SQL
+
+stage=final-backup
+echo '운영 쓰기를 중지합니다. 최종 백업을 새 볼륨에 복원합니다.'
+app_paused=true
+sh scripts/ops/tuti-planned-container-stop tuti-prod
+# 기존 백업 도구가 사용하는 상위 유지보수 잠금 프로토콜. 앱이 이미 중지되어 백업이 재기동하지 않는다.
+printf 'deploy\n' > "$marker"
+sh scripts/ops/tuti-prod-backup > "$state/backup.log" 2>&1
+backup_id="$(sed -n 's|^운영 full 백업 완료: /volume1/tuti/backups/full/||p' "$state/backup.log")"
+printf '%s\n' "$backup_id" | grep -Eq '^[0-9]{8}-[0-9]{6}$'
+archive="$backup_root/$backup_id/postgres.dump"
+[ -s "$archive" ] && [ ! -L "$archive" ] && [ "$(docker inspect --format '{{.State.Running}}' tuti-prod)" = false ] || exit 1
+printf '최종 전체 백업: %s\n' "$backup_id"
+
+stage=logical-restore
+echo '격리된 새 볼륨에서 DB를 복원합니다. 이 단계는 시간이 걸릴 수 있습니다.'
+# 초기화 시 설치된 확장을 포함한 초기 DB에 직접 복원하지 않는다. 별도 DB에서 성공 후 이름을 교체한다.
+docker exec "$candidate" sh -eu -c 'exec createdb -U "$POSTGRES_USER" --template template0 tuti_cutover_restore' >> "$state/private.log" 2>&1
+timeout 45m docker exec -i "$candidate" sh -eu -c 'exec pg_restore -U "$POSTGRES_USER" -d tuti_cutover_restore --no-owner --no-privileges --exit-on-error' < "$archive" >> "$state/private.log" 2>&1
+[ "$(docker inspect --format '{{index .Config.Labels "tuti.postgres-cutover"}}' "$candidate")" = "$state" ]
+docker exec -i "$candidate" sh -eu -c 'exec psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -v wanted="$POSTGRES_DB"' >> "$state/private.log" 2>&1 <<'SQL'
+DROP DATABASE :"wanted" WITH (FORCE);
+ALTER DATABASE tuti_cutover_restore RENAME TO :"wanted";
+SQL
+
+stage=compare
+compare() {
+  db_sql "$1" <<'SQL'
+BEGIN READ ONLY;
+SELECT json_build_array(
+  (SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = current_database()),
+  (SELECT datcollate FROM pg_database WHERE datname = current_database()),
+  (SELECT datctype FROM pg_database WHERE datname = current_database()),
+  (SELECT datlocprovider FROM pg_database WHERE datname = current_database()),
+  (SELECT count(1) FROM users), (SELECT count(1) FROM journal_entries),
+  (SELECT count(1) FROM harumadis), (SELECT count(1) FROM harumadi_pdfs),
+  (SELECT count(1) FROM places), (SELECT count(1) FROM dog_place_catalog),
+  (SELECT count(1) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL),
+  (SELECT count(1) FROM pg_constraint WHERE contype = 'f' AND NOT convalidated)
+);
+COMMIT;
+SQL
+}
+compare tuti-prod-db > "$state/source-check" 2>> "$state/private.log"
+compare "$candidate" > "$state/candidate-check" 2>> "$state/private.log"
+cmp -s "$state/source-check" "$state/candidate-check"
+db_sql "$candidate" 2>> "$state/private.log" <<'SQL' | grep -qx t
+SELECT current_setting('server_version_num')::int BETWEEN 170012 AND 179999
+  AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis' AND extversion LIKE '3.7.%')
+  AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis_tiger_geocoder' AND extversion = '2025.2')
+  AND ST_DWithin(ST_MakePoint(127, 37)::geography, ST_MakePoint(127, 37)::geography, 10);
+SQL
+echo '{"stage":"postgres-cutover-compare","status":"passed","scope":"database-locale-selected-table-counts-and-extension-smoke"}'
+
+stage=db-switch
+[ "$(docker inspect --format '{{.State.Running}}' "$app_id")" = false ]
+docker stop -t 45 "$candidate" >> "$state/private.log" 2>&1
+docker rm "$candidate" >> "$state/private.log" 2>&1
+candidate_created=false
+cmp -s "$env_file" "$state/production.env.before"
+env_changed=true
+mv -f "$state/production.env.next" "$env_file"
+check_config "$new_image" "$new_volume"
+compose up -d --no-deps --no-build --pull never db >> "$state/private.log" 2>&1
+[ "$(db_signature)" = "$new_image_id|volume:$new_volume" ]
+for unused in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  if docker exec tuti-prod-db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then break; fi
+  sleep 3
+done
+compare tuti-prod-db > "$state/switched-check" 2>> "$state/private.log"
+cmp -s "$state/source-check" "$state/switched-check"
+/usr/local/sbin/tuti-ops-workers --refresh-locked >> "$state/private.log" 2>&1
+
+stage=app-start
+app_start_attempted=true
+docker start "$app_id" >> "$state/private.log" 2>&1
+wait_ready
+completed=true
+printf '{"stage":"postgres-cutover","status":"completed","backupId":"%s","oldVolumePreserved":true}\n' "$backup_id"

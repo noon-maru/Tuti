@@ -424,6 +424,15 @@ sudo docker build -t tuti:postgres17-postgis37-tiger2025.2 - < scripts/ops/Docke
 sudo sh scripts/ops/tuti-prod-backup-restore-test 실제전체백업ID --postgres-upgrade-with-tiger
 ```
 
+2026-12-18 전환 전용 도구는 검증된 구·신 이미지 ID와 볼륨을 고정한다. NAS 관리자 권한에서
+`sudo sh scripts/ops/tuti-prod-postgres-cutover --check`로 사전 조건을 검증한 뒤,
+점검창에만 같은 명령의 `--apply`를 사용한다. `--apply`는 별도 볼륨을 초기화하고,
+앱 쓰기를 중단한 뒤 최종 운영 전체 백업의 DB 부분을 복원한다. 운영 객체는 재복원하지 않는다.
+비교와 확장 점검을 통과한 뒤 운영 env 끝에 DB 이미지·볼륨 두 키만 기록한다.
+운영 앱 시작 전 실패는 기존 DB로 복귀를 시도하되, 새 DB에 쓰기가 시작됐을 수 있는
+앱 기동 시점부터는 자동 복귀하지 않는다. 기존 볼륨 및 관리자 전용 상태 디렉터리는 보존한다.
+실패 한 건은 새 볼륨을 남길 수 있으므로 원인과 보존 상태를 검토하기 전에는 임의 삭제하거나 재실행하지 않는다.
+
 - 지정 사본의 무결성 검사를 먼저 통과해야 한다. 소스가 커밋되어 있고 수정되지 않은 경우만 실행한다.
 - 캐시된 PostgreSQL 17·PostGIS(기본 3.5, 전환 사전 검증 3.7), Garage 2.3.0, ops 이미지만 사용한다. 시험 도구에서 이미지 다운로드나 빌드는 하지 않는다.
 - PostgreSQL·Garage는 각각 `--network none`으로 생성한다. 검사 프로세스만 격리 Garage의
