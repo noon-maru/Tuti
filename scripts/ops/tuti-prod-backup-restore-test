@@ -3,20 +3,22 @@ set -eu
 PATH="/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH"
 export PATH
 if [ "$(id -u)" != 0 ] || [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-  echo "사용법: sudo sh scripts/ops/tuti-prod-backup-restore-test YYYYMMDD-HHMMSS [--profile|--core-test|--from-core|--postgres-upgrade-check]" >&2; exit 1
+  echo "사용법: sudo sh scripts/ops/tuti-prod-backup-restore-test YYYYMMDD-HHMMSS [--profile|--core-test|--from-core|--postgres-upgrade-check|--postgres-upgrade-without-tiger]" >&2; exit 1
 fi
 profile=false
 core_test=false
 from_core=false
 postgres_upgrade_check=false
+omit_tiger=false
 pg_image=postgis/postgis:17-3.5
 case "${2:-}" in
   "") ;;
   --profile) profile=true ;;
   --core-test) core_test=true ;;
   --from-core) from_core=true ;;
-  --postgres-upgrade-check)
+  --postgres-upgrade-check|--postgres-upgrade-without-tiger)
     postgres_upgrade_check=true
+    if [ "$2" = --postgres-upgrade-without-tiger ]; then omit_tiger=true; fi
     pg_image=postgis/postgis:17-3.7@sha256:d597b3261d5dd0ef4d54ad303c50f636b4a129a5c597b91414ebd795afedde17
     ;;
   *) exit 1 ;;
@@ -164,6 +166,10 @@ set --
 if [ "$core_test" = true ]; then
   set -- -v "$db_scratch:/sandbox-work" -v "$project_dir/scripts/ops/core-backup-excluded-data-tables.txt:/sandbox-policy/excluded.txt:ro"
 fi
+if [ "$omit_tiger" = true ]; then
+  mkdir -m 0700 "$scratch/restore-list"
+  set -- "$@" -v "$scratch/restore-list:/restore-list:ro"
+fi
 limits 1536m --detach --name "$pg_name" --label "tuti.restore-test=$test_id" --network none --user postgres --shm-size 256m \
   -v "$db_scratch/data:/var/lib/postgresql/data" \
   "$@" \
@@ -233,6 +239,25 @@ if [ "$postgres_upgrade_check" = true ]; then
   if ! timeout 30 docker exec --user 0:0 "$pg_name" pg_restore --list /backup/postgres.dump > "$scratch/archive-toc" 2> "$scratch/extension-check.log"; then exit 1; fi
   if ! timeout 30 docker exec "$pg_name" psql --host /var/run/postgresql --port 5432 --no-psqlrc -U postgres -d restore_test -Atq -v ON_ERROR_STOP=1 \
     -c 'SELECT name FROM pg_available_extensions ORDER BY name' > "$scratch/available-extensions" 2> "$scratch/extension-check.log"; then exit 1; fi
+  archive_list="$scratch/archive-toc"
+  if [ "$omit_tiger" = true ]; then
+    stage="isolated-tiger-exclusion-check"
+    archive_list="$scratch/restore-list/allowed.toc"
+    # 정확히 확장 선언과 해당 주석만 제외한다. Tiger 스키마의 항목은 무엇이든 보존하고 시험을 중단한다.
+    if ! LC_ALL=C awk '
+      $1 ~ /^[0-9]+;$/ {
+        if ($4 == "EXTENSION" && $5 == "-" && $6 == "postgis_tiger_geocoder" && NF == 6) { extension++; next }
+        if ($4 == "COMMENT" && $5 == "-" && $6 == "EXTENSION" && $7 == "postgis_tiger_geocoder" && NF == 7) { comment++; next }
+        if ($0 ~ /(^|[[:space:]])(tiger|tiger_data|postgis_tiger_geocoder)([[:space:]]|$)/) blocked++
+      }
+      { print > result }
+      END {
+        printf "{\"stage\":\"isolated-tiger-exclusion-check\",\"excludedExtensionEntries\":%d,\"excludedCommentEntries\":%d,\"otherTigerEntries\":%d}\n", extension, comment, blocked
+        if (extension != 1 || comment > 1 || blocked) exit 1
+      }
+    ' result="$archive_list" "$scratch/archive-toc"; then exit 1; fi
+    stage="isolated-extension-preflight"
+  fi
   if ! LC_ALL=C awk '
     FILENAME == ARGV[1] { available[$0] = 1; next }
     $1 ~ /^[0-9]+;$/ && $4 == "EXTENSION" && $5 == "-" { required[$6] = 1 }
@@ -247,13 +272,15 @@ if [ "$postgres_upgrade_check" = true ]; then
       printf "{\"stage\":\"isolated-extension-preflight\",\"missingExtensions\":%d,\"unknownNamesSuppressed\":%d}\n", missing, unknown
       if (missing) exit 1
     }
-  ' "$scratch/available-extensions" "$scratch/archive-toc"; then exit 1; fi
+  ' "$scratch/available-extensions" "$archive_list"; then exit 1; fi
   rm "$scratch/archive-toc" "$scratch/available-extensions"
 fi
 stage="isolated-postgres-restore"
 restore_started_at="$(date +%s)"
 restore_deadline=$((restore_started_at + 1800))
 : > "$scratch/restore-active"
+set --
+if [ "$omit_tiger" = true ]; then set -- --use-list /restore-list/allowed.toc; fi
 for restore_section in pre-data data post-data; do
   remaining_seconds=$((restore_deadline - $(date +%s)))
   if [ "$remaining_seconds" -le 0 ]; then echo '{"stage":"isolated-postgres-restore","reason":"RESTORE_TIMEOUT"}' >&2; exit 1; fi
@@ -263,7 +290,7 @@ for restore_section in pre-data data post-data; do
   printf '{"stage":"isolated-postgres-restore","section":"%s","status":"started","jobs":%s}\n' "$restore_section" "$jobs"
 # 원본은 root 전용이다. 권한을 풀거나 복사하지 않고 클라이언트만 컨테이너 root로 실행한다.
 # 서버 UID·접속 DB 역할은 postgres 그대로이며 cap-drop ALL·읽기 전용 마운트를 유지한다.
-if timeout "$remaining_seconds" docker exec --user 0:0 "$pg_name" pg_restore --host /var/run/postgresql --port 5432 --username postgres --dbname restore_test --no-owner --no-privileges --exit-on-error \
+if timeout "$remaining_seconds" docker exec --user 0:0 "$pg_name" pg_restore --host /var/run/postgresql --port 5432 --username postgres --dbname restore_test --no-owner --no-privileges --exit-on-error "$@" \
   --section "$restore_section" --jobs "$jobs" /backup/postgres.dump > "$scratch/restore.log" 2>&1; then
   section_elapsed=$(( $(date +%s) - section_started_at ))
   printf '{"stage":"isolated-postgres-restore","section":"%s","status":"completed","elapsedSeconds":%s}\n' "$restore_section" "$section_elapsed"

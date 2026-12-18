@@ -120,6 +120,11 @@ if (a[0] === 'exec') {
   if (a.includes('pg_restore') && (!a.includes('--user') || !a.includes('0:0'))) { console.error('could not open input file: Permission denied'); process.exit(1); }
   if (a.includes('pg_restore') && a.includes('--list')) {
     console.log('2; 3079 16540 EXTENSION - postgis');
+    if (['tiger-only', 'tiger-data'].includes(process.env.FAIL_MODE)) {
+      console.log('3; 3079 16541 EXTENSION - postgis_tiger_geocoder');
+      console.log('4; 0 0 COMMENT - EXTENSION postgis_tiger_geocoder');
+    }
+    if (process.env.FAIL_MODE === 'tiger-data') console.log('5; 0 16542 TABLE DATA tiger private_table postgres');
     if (process.env.FAIL_MODE === 'missing-extension') {
       console.log('3; 3079 16541 EXTENSION - postgis_tiger_geocoder');
       console.log('4; 3079 16542 EXTENSION - private_extension');
@@ -175,7 +180,7 @@ process.exit(1);
     .replace(/available_disk_kb="\$\(df[^\n]+/, 'available_disk_kb="83886080"');
   const wrapper = join(root, "wrapper.sh");
   await writeFile(wrapper, source);
-  const run = (fail: boolean, mode = "exists", profile: boolean | "core" | "upgrade" = false, section = "pre-data") => spawnSync("sh", [wrapper, "20261020-233213", ...(profile === "upgrade" ? ["--postgres-upgrade-check"] : profile === "core" ? ["--core-test"] : profile ? ["--profile"] : [])], { env: { ...process.env, MOCK_RESTORE_ROOT: root, FAIL_RESTORE: String(fail), FAIL_MODE: mode, FAIL_SECTION: section }, encoding: "utf8", timeout: 15000 });
+  const run = (fail: boolean, mode = "exists", profile: boolean | "core" | "upgrade" | "without-tiger" = false, section = "pre-data") => spawnSync("sh", [wrapper, "20261020-233213", ...(profile === "without-tiger" ? ["--postgres-upgrade-without-tiger"] : profile === "upgrade" ? ["--postgres-upgrade-check"] : profile === "core" ? ["--core-test"] : profile ? ["--profile"] : [])], { env: { ...process.env, MOCK_RESTORE_ROOT: root, FAIL_RESTORE: String(fail), FAIL_MODE: mode, FAIL_SECTION: section }, encoding: "utf8", timeout: 15000 });
   const success = run(false);
   assert.equal(success.status, 0, success.stdout + success.stderr);
   assert.match(success.stdout, /sandboxResourcesRemoved.*true/);
@@ -251,5 +256,16 @@ process.exit(1);
   assert.match(upgradeFailure.stdout, /sandboxResourcesRemoved.*true/);
   const allCalls = await readFile(join(root, "calls"), "utf8");
   assert.match(allCalls, /postgis\/postgis:17-3\.7@sha256:[a-f0-9]{64}/);
+  const withoutTiger = run(false, "tiger-only", "without-tiger");
+  assert.equal(withoutTiger.status, 0, withoutTiger.stdout + withoutTiger.stderr);
+  assert.match(withoutTiger.stdout, /"excludedExtensionEntries":1,"excludedCommentEntries":1,"otherTigerEntries":0/);
+  assert.match(withoutTiger.stdout, /spatialQueryVerified.*true/);
+  const updatedCalls = (await readFile(join(root, "calls"), "utf8")).slice(allCalls.length).trim().split("\n").map(line => JSON.parse(line) as string[]);
+  assert.equal(updatedCalls.filter(args => args.includes("--section") && args.includes("--use-list") && args.includes("/restore-list/allowed.toc")).length, 3);
+  const withTigerData = run(false, "tiger-data", "without-tiger");
+  assert.equal(withTigerData.status, 1, withTigerData.stdout + withTigerData.stderr);
+  assert.match(withTigerData.stdout, /"otherTigerEntries":1/);
+  assert.doesNotMatch(withTigerData.stdout + withTigerData.stderr, /private_table|"section":"pre-data"/);
+  assert.match(withTigerData.stdout, /sandboxResourcesRemoved.*true/);
   assert.deepEqual(await readdir(join(root, "restore-tests")), []);
 });
