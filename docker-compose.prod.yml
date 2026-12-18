@@ -126,7 +126,7 @@ services:
       - ./src/server/legal/backupRetention.ts:/app/src/server/legal/backupRetention.ts:ro
 
   db:
-    image: postgis/postgis:17-3.5
+    image: ${TUTI_PROD_DB_IMAGE:-postgis/postgis:17-3.5}
     container_name: tuti-prod-db
     restart: unless-stopped
     env_file:
@@ -142,6 +142,7 @@ services:
 
 volumes:
   tuti_prod_postgres:
+    name: ${TUTI_PROD_DB_VOLUME_NAME:-tuti-prod_tuti_prod_postgres}
 
 networks:
   storage:
