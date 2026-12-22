@@ -74,6 +74,12 @@ export type DailyRecommendationSnapshot = {
   places: TutiPlace[];
 };
 
+type ManualRecommendation = Pick<DailyRecommendationSnapshot, "recommendationId" | "algorithmVersion" | "places" | "inputFingerprint"> & {
+  ownerId: string;
+  regionKey: string;
+  locationAnchor?: UserLocation;
+};
+
 export type CardDisplayPreferences = {
   showPlaceName: boolean;
   showPublicTransitTime: boolean;
@@ -127,7 +133,7 @@ type TutiState = {
     inputFingerprint: string,
     context?: Pick<DailyRecommendationSnapshot, "ownerId" | "locationAnchor" | "regionKey">,
   ) => void;
-  refreshDailyRecommendation: () => void;
+  commitManualRecommendation: (recommendation: ManualRecommendation) => void;
   setActivePlace: (index: number, placeId: string) => void;
   setActiveJournalEntry: (entryId?: string) => void;
   openDetail: (placeId: string) => void;
@@ -340,12 +346,20 @@ export const useTutiStore = create<TutiState>()(
             places,
           },
         })),
-      refreshDailyRecommendation: () =>
+      commitManualRecommendation: (recommendation) =>
         set((state) => ({
-          dailyRecommendation: undefined,
+          dailyRecommendation: {
+            ...recommendation,
+            snapshotVersion: 1 as const,
+            cycle: state.recommendationCycle + 1,
+            effectiveDate: getKoreanDateKey(),
+          },
           recommendationCycle: state.recommendationCycle + 1,
-          recommendationExcludedPlaceIds:
-            state.dailyRecommendation?.places.map((place) => place.id) ?? [],
+          recommendationExcludedPlaceIds: [],
+          ...(recommendation.locationAnchor ? {
+            userLocation: recommendation.locationAnchor,
+            recommendationLocationSource: "device" as const,
+          } : {}),
           activeIndex: 0,
           activePlaceId: undefined,
           detailOverlay: { phase: "closed" },

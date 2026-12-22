@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { showToast } from "@/lib/feedback";
-import { getSessionSnapshot } from "@/lib/auth/session";
+import { getSessionSnapshot, isSessionCurrent } from "@/lib/auth/session";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestLoginNudge } from "@/features/tuti/auth/loginNudge";
@@ -16,6 +16,7 @@ import { useLocationAccess } from "@/features/tuti/location/LocationAccessProvid
 import { getRecommendationErrorKind } from "@/lib/api/recommendationError";
 import { isValidRecommendationSnapshot } from "@/features/tuti/recommendationSnapshot";
 import { getPlaceDisplayPhrase } from "@/features/tuti/lib/placeDisplayCopy";
+import { refreshRecommendationFromCurrentLocation } from "@/features/tuti/lib/manualRecommendationRefresh";
 import { getRecommendationTravelTimeSummary, getSideCardTravelTimeLabel } from "@/features/tuti/lib/recommendationTravelTime";
 import { findSimilarVisitedPlaces } from "@/features/tuti/lib/similarVisitedPlaces";
 import {
@@ -56,7 +57,8 @@ export function RecommendationsFlow({ interactive, dogOuting, onDogOutingChange 
   const queryClient = useQueryClient();
   const { requestLocation, refreshDeviceLocation } = useLocationAccess();
   const [refreshingRecommendations, setRefreshingRecommendations] = useState(false);
-  const manualRecommendationPending = useRef(false);
+  const manualRecommendationPending = useRef<AbortController | null>(null);
+  useEffect(() => () => { manualRecommendationPending.current?.abort(); }, []);
   const session = useSession();
   const context = useSearchParams();
   // Navigation context is account-bound, never a grant of book write access.
@@ -116,9 +118,6 @@ export function RecommendationsFlow({ interactive, dogOuting, onDogOutingChange 
   );
   const completeDailyCheckIn = useTutiStore(
     (state) => state.completeDailyCheckIn,
-  );
-  const refreshDailyRecommendation = useTutiStore(
-    (state) => state.refreshDailyRecommendation,
   );
   const snoozeDailyCheckIn = useTutiStore(
     (state) => state.snoozeDailyCheckIn,
@@ -466,24 +465,26 @@ export function RecommendationsFlow({ interactive, dogOuting, onDogOutingChange 
   };
 
   const recommendFromCurrentLocation = async () => {
-    if (manualRecommendationPending.current) return;
-    const owner = session?.userId;
-    if (!owner) return;
-    manualRecommendationPending.current = true;
+    if (manualRecommendationPending.current || !session?.userId) return;
+    const controller = new AbortController();
+    manualRecommendationPending.current = controller;
     setRefreshingRecommendations(true);
     try {
-      const state = useTutiStore.getState();
-      const regionMode = state.recommendationLocationSource === "region" || state.locationConsent?.status !== "accepted";
-      const result = regionMode ? undefined : await refreshDeviceLocation();
-      if (owner !== getSessionSnapshot()?.userId) return;
-      if (regionMode ? !state.preferredRegion?.sigunguName : result?.status !== "ready") {
-        showToast("현재 위치를 확인하지 못했어요. 위치 설정을 확인해주세요.");
-        return;
-      }
-      await queryClient.cancelQueries({ queryKey: ["recommendations"] });
-      if (owner !== getSessionSnapshot()?.userId) return;
-      refreshDailyRecommendation();
-    } finally { manualRecommendationPending.current = false; setRefreshingRecommendations(false); }
+      const result = await refreshRecommendationFromCurrentLocation({
+        ownerId: session.userId,
+        isCurrentSession: () => isSessionCurrent(session),
+        readLocation: () => refreshDeviceLocation({ updateStore: false }),
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (result === "location-unavailable") showToast("현재 위치를 확인하지 못했어요. 위치 설정을 확인해주세요.");
+      if (result === "region-unavailable") showToast("다시 추천받으려면 지역을 먼저 선택해주세요.");
+      if (result === "empty") showToast("새로 추천할 장소를 찾지 못했어요.");
+      if (result === "failed") showToast("다시 추천하지 못했어요. 잠시 후 다시 시도해주세요.");
+    } finally {
+      manualRecommendationPending.current = null;
+      if (!controller.signal.aborted) setRefreshingRecommendations(false);
+    }
   };
 
   return (

@@ -39,7 +39,7 @@ import { clearLocationQueryCache } from "./clearLocationQueries";
 import { hasMovedRecommendationOrigin, distanceMeters } from "@/features/tuti/recommendationSnapshot";
 
 type LocationAccessContextValue = {
-  refreshDeviceLocation: () => Promise<LocationRequestResult | undefined>;
+  refreshDeviceLocation: (options?: { updateStore?: boolean }) => Promise<LocationRequestResult | undefined>;
   requestLocation: () => Promise<LocationRequestResult>;
   refreshLocationConsent: () => Promise<void>;
   requestRegionPreference: () => void;
@@ -247,9 +247,14 @@ export function LocationAccessProvider({
     setUserLocation,
   ]);
 
-  const quietLocationRequest = useRef<Promise<LocationRequestResult | undefined> | null>(null);
-  const refreshDeviceLocation = useCallback(() => {
-    if (quietLocationRequest.current) return quietLocationRequest.current;
+  const quietLocationRequest = useRef<{ options: { updateStore: boolean }; promise: Promise<LocationRequestResult | undefined> } | null>(null);
+  const refreshDeviceLocation = useCallback(({ updateStore = true }: { updateStore?: boolean } = {}) => {
+    if (quietLocationRequest.current) {
+      // A pending passive read must not publish the position before the manual refresh succeeds.
+      if (!updateStore) quietLocationRequest.current.options.updateStore = false;
+      return quietLocationRequest.current.promise;
+    }
+    const options = { updateStore };
     const work = (async () => {
       const state = useTutiStore.getState();
       const sessionAtStart = getSessionSnapshot();
@@ -273,11 +278,11 @@ export function LocationAccessProvider({
       }
       if (!isSessionCurrent(sessionAtStart) || generation !== deviceRequestGeneration.current || requestPromiseRef.current ||
         useTutiStore.getState().locationConsent?.updatedAt !== consent.updatedAt) return;
-      if (result.status === "ready") setUserLocation(result.location);
+      if (result.status === "ready" && options.updateStore) setUserLocation(result.location);
       // 일시 실패는 마지막 위치·추천 목록을 삭제하거나 지역 모드를 열지 않는다.
       return result;
     })().catch(() => undefined);
-    quietLocationRequest.current = work;
+    quietLocationRequest.current = { options, promise: work };
     void work.finally(() => { quietLocationRequest.current = null; });
     return work;
   }, [setUserLocation, syncLocationConsent]);

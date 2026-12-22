@@ -99,7 +99,7 @@ test("기준점은 편의점 왕복에도 유지하며 실제 이동·철회·�
   assert.equal(useTutiStore.getState().recommendationDogOuting, undefined);
 });
 
-test("실제 훅과 QueryObserver: 작성 왕복·새 QueryClient 복원은 요청 0회, 조건 변경·수동 재추천만 요청", async () => {
+test("실제 훅과 QueryObserver: 작성 왕복·새 QueryClient 복원은 요청 0회, 조건 변경은 새로 요청", async () => {
   reset();
   let owner = "owner", requests = 0;
   const clients: QueryClient[] = [];
@@ -146,12 +146,6 @@ test("실제 훅과 QueryObserver: 작성 왕복·새 QueryClient 복원은 요�
     await changed.observer.refetch();
     assert.equal(requests, 2);
     changed.stop();
-    useTutiStore.getState().refreshDailyRecommendation();
-    const manual = mount(client());
-    assert.deepEqual(manual.travelTimeOrigin, nearby, "명시적 재추천에는 최신 위치를 사용한다");
-    await manual.observer.refetch();
-    assert.equal(requests, 3);
-    manual.stop();
     owner = "other";
     const switched = mount(client());
     assert.equal(switched.observer.getCurrentResult().data, undefined, "다른 계정의 저장 목록을 노출하지 않는다");
@@ -204,7 +198,7 @@ test("자동 갱신 이벤트는 재추천을 하지 않고 비동의 지역 모
   assert.doesNotMatch(hook, /getKoreanDateKey/);
   const flow = readFileSync("src/features/tuti/flows/RecommendationsFlow.tsx", "utf8");
   const manual = flow.slice(flow.indexOf("const recommendFromCurrentLocation"), flow.indexOf("return (", flow.indexOf("const recommendFromCurrentLocation")));
-  assert.match(manual, /regionMode \? undefined : await refreshDeviceLocation\(\)/);
+  assert.match(manual, /readLocation: \(\) => refreshDeviceLocation\(\{ updateStore: false \}\)/);
   assert.doesNotMatch(manual, /await requestLocation\(/);
   const provider = readFileSync("src/features/tuti/location/LocationAccessProvider.tsx", "utf8");
   assert.match(provider, /const confirmation = await requestDeviceLocation\(\{ maximumAge: 0 \}\)/);
@@ -244,7 +238,7 @@ test("실제 조용한 위치 확인은 지역 모드에서 조회하지 않고 
     requestDeviceLocation: async () => { requests++; return results.shift() ?? { status: "timeout" }; },
     hasMovedRecommendationOrigin, distanceMeters: snapshotPolicy.distanceMeters,
   };
-  const run = new Function(...Object.keys(bindings), `${compiled}; return run;`)(...Object.values(bindings)) as () => Promise<unknown>;
+  const run = new Function(...Object.keys(bindings), `${compiled}; return run;`)(...Object.values(bindings)) as (options?: { updateStore?: boolean }) => Promise<unknown>;
   useTutiStore.getState().setPreferredRegion(region);
   await run();
   assert.equal(requests, 0, "지역 모드에서는 기기 위치를 수집하지 않는다");
@@ -255,6 +249,13 @@ test("실제 조용한 위치 확인은 지역 모드에서 조회하지 않고 
   results = [{ status: "ready", location: far }, { status: "ready", location: nearby }];
   await run();
   assert.equal(useTutiStore.getState().dailyRecommendation?.recommendationId, "original", "멀리 튄 단일 측정은 무시한다");
+  results = [{ status: "ready", location: far }, { status: "ready", location: far }];
+  const passiveRead = run();
+  const manualRead = run({ updateStore: false });
+  assert.equal(passiveRead, manualRead, "공유 중인 위치 조회는 중복하지 않는다");
+  assert.deepEqual(await manualRead, { status: "ready", location: far });
+  assert.equal(useTutiStore.getState().dailyRecommendation?.recommendationId, "original", "수동 재추천을 위한 위치 조회가 기존 목록을 비우지 않는다");
+  assert.deepEqual(useTutiStore.getState().userLocation, anchor);
   results = [{ status: "ready", location: far }, { status: "ready", location: far }];
   await run();
   assert.equal(useTutiStore.getState().dailyRecommendation, undefined);
