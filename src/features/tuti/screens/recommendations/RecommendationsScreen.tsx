@@ -116,6 +116,7 @@ export function RecommendationsScreen({
   locationAvailable,
   locationPermissionStatus,
   activeTravelTimeLabel,
+  sideCardTravelTimeLabel,
   showPlaceName,
   showPublicTransitTime,
   interactive,
@@ -166,6 +167,7 @@ export function RecommendationsScreen({
   locationAvailable: boolean;
   locationPermissionStatus: LocationPermissionStatus;
   activeTravelTimeLabel: string;
+  sideCardTravelTimeLabel: (place: TutiPlace) => string | undefined;
   showPlaceName: boolean;
   showPublicTransitTime: boolean;
   interactive: boolean;
@@ -773,9 +775,7 @@ export function RecommendationsScreen({
               travelTimeLabel={
                 index === activeIndex
                   ? activeTravelTimeLabel
-                  : locationAvailable
-                    ? "이동 시간 확인"
-                    : activeTravelTimeLabel
+                  : sideCardTravelTimeLabel(place)
               }
               showPlaceName={showPlaceName}
               showPublicTransitTime={showPublicTransitTime}

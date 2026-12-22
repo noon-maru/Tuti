@@ -108,6 +108,8 @@ export function useTutiRecommendations({ enabled = true, dogOuting }: { enabled?
     feature,
     places: data?.places ?? [],
     recommendationId: data?.recommendationId,
+    // Pin card estimates to the origin of the displayed recommendation, not GPS jitter.
+    travelTimeOrigin: locationAllowed && userLocation ? origin : undefined,
     userLocation,
     preferredRegion,
     regionSelectionRequired,

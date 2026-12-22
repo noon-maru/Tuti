@@ -21,7 +21,7 @@ type SwipeCardProps = {
   offset: number;
   active: boolean;
   flipped?: boolean;
-  travelTimeLabel: string;
+  travelTimeLabel?: string;
   showPlaceName?: boolean;
   showPublicTransitTime?: boolean;
   suggestedStep?: PlaceSuggestedStep;
@@ -95,10 +95,10 @@ export function SwipeCard({
           inert={active && flipped}
           onClick={onActivate}
         >
-          {(showPlaceName || showPublicTransitTime) && (
+          {(showPlaceName || (showPublicTransitTime && travelTimeLabel)) && (
             <CardIdentity aria-live={active ? "polite" : undefined}>
               {showPlaceName && <strong>{place.name}</strong>}
-              {showPublicTransitTime && <small>{travelTimeLabel}</small>}
+              {showPublicTransitTime && travelTimeLabel && <small>{travelTimeLabel}</small>}
             </CardIdentity>
           )}
           <CardPhrase>{getPlaceDisplayPhrase(place)}</CardPhrase>
@@ -115,7 +115,7 @@ export function SwipeCard({
             <BackIdentity>
               <span><TutiPlaceIcon $size="small" aria-hidden="true" />추천한 공간</span>
               <strong>{place.name}</strong>
-              {showPublicTransitTime && <small>{travelTimeLabel}</small>}
+              {showPublicTransitTime && travelTimeLabel && <small>{travelTimeLabel}</small>}
             </BackIdentity>
             <TurnBackButton
               type="button"

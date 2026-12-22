@@ -122,9 +122,9 @@ test("실제 훅과 QueryObserver: 작성 왕복·새 QueryClient 복원은 요�
       "@/store/tuti": { useTutiStore: Object.assign((select: (state: ReturnType<typeof useTutiStore.getState>) => unknown) => select(useTutiStore.getState()), { getState: useTutiStore.getState }) },
       "./useSession": { useSession: () => ({ userId: owner }) },
     });
-    flow.render();
+    const result = flow.render() as unknown as { travelTimeOrigin?: typeof anchor };
     const stop = observer!.subscribe(() => {});
-    return { observer: observer!, effects: () => flow.effects(), stop: () => { stop(); flow.dispose(); } };
+    return { observer: observer!, travelTimeOrigin: result.travelTimeOrigin, effects: () => flow.effects(), stop: () => { stop(); flow.dispose(); } };
   }
   try {
     const first = mount(client());
@@ -135,6 +135,7 @@ test("실제 훅과 QueryObserver: 작성 왕복·새 QueryClient 복원은 요�
     useTutiStore.getState().setUserLocation(nearby);
     useTutiStore.setState({ activePlaceId: "kept-card" });
     const returned = mount(client()); // 브라우저 새로고침처럼 QueryClient 메모리도 새로 만든다.
+    assert.deepEqual(returned.travelTimeOrigin, anchor, "좌표가 조금 달라져도 같은 목록의 이동시간 출발지는 유지한다");
     assert.equal((returned.observer.getCurrentResult().data as { recommendationId: string })?.recommendationId, "run-1");
     await new Promise(resolve => setTimeout(resolve, 10));
     assert.equal(requests, 1);
@@ -147,6 +148,7 @@ test("실제 훅과 QueryObserver: 작성 왕복·새 QueryClient 복원은 요�
     changed.stop();
     useTutiStore.getState().refreshDailyRecommendation();
     const manual = mount(client());
+    assert.deepEqual(manual.travelTimeOrigin, nearby, "명시적 재추천에는 최신 위치를 사용한다");
     await manual.observer.refetch();
     assert.equal(requests, 3);
     manual.stop();
@@ -171,6 +173,7 @@ test("실제 훅과 QueryObserver: 작성 왕복·새 QueryClient 복원은 요�
     useTutiStore.getState().setPreferredRegion(region);
     useTutiStore.getState().syncLocationConsent(undefined);
     const regional = mount(client());
+    assert.equal(regional.travelTimeOrigin, undefined, "위치 미동의 상태에는 위치 기반 이동시간을 사용하지 않는다");
     await regional.observer.refetch();
     regional.stop();
     const afterRegionRequest = requests;

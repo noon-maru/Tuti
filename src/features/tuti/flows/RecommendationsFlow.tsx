@@ -16,6 +16,7 @@ import { useLocationAccess } from "@/features/tuti/location/LocationAccessProvid
 import { getRecommendationErrorKind } from "@/lib/api/recommendationError";
 import { isValidRecommendationSnapshot } from "@/features/tuti/recommendationSnapshot";
 import { getPlaceDisplayPhrase } from "@/features/tuti/lib/placeDisplayCopy";
+import { getRecommendationTravelTimeSummary, getSideCardTravelTimeLabel } from "@/features/tuti/lib/recommendationTravelTime";
 import { findSimilarVisitedPlaces } from "@/features/tuti/lib/similarVisitedPlaces";
 import {
   formatLongDistanceTravelTimeLabel,
@@ -146,6 +147,7 @@ export function RecommendationsFlow({ interactive, dogOuting, onDogOutingChange 
   const {
     places,
     recommendationId,
+    travelTimeOrigin,
     isSuccess,
     isLoading,
     isError,
@@ -206,28 +208,25 @@ export function RecommendationsFlow({ interactive, dogOuting, onDogOutingChange 
     : undefined;
   const travelTimeQuery = useTravelTime(
     activePlace?.id,
-    userLocation,
+    travelTimeOrigin,
     interactive &&
       !dailyCheckInVisible &&
       !returnCheckInVisible &&
       !activePlace?.longDistanceJourney,
-    storedAnswers.transport === "car" &&
-      activePlace?.travelTimeSummary?.mode !== "driving"
-      ? undefined
-      : activePlace?.travelTimeSummary,
+    getRecommendationTravelTimeSummary(activePlace, storedAnswers.transport),
     storedAnswers.transport,
   );
-  const activeTravelTimeLabel = activePlace?.longDistanceJourney
-    ? formatLongDistanceTravelTimeLabel(activePlace.longDistanceJourney)
-    : !userLocation
+  const activeTravelTimeLabel = !travelTimeOrigin
     ? preferredRegion
       ? `${preferredRegion.sigunguName}에서 추천`
       : "위치 없이 추천"
-    : travelTimeQuery.isPending
-      ? "이동 시간 계산 중"
+    : activePlace?.longDistanceJourney
+      ? formatLongDistanceTravelTimeLabel(activePlace.longDistanceJourney)
       : travelTimeQuery.data
         ? formatTravelTimeLabel(travelTimeQuery.data)
-        : "이동 시간 확인 필요";
+        : travelTimeQuery.isLoading
+          ? "이동 시간 계산 중"
+          : "이동 시간 확인 필요";
 
   const recordAction = useCallback((input: RecommendationActionInput) => {
     void recordRecommendationAction(input).catch((error) => {
@@ -576,6 +575,7 @@ export function RecommendationsFlow({ interactive, dogOuting, onDogOutingChange 
         locationAvailable={Boolean(userLocation)}
         locationPermissionStatus={locationPermissionStatus}
         activeTravelTimeLabel={activeTravelTimeLabel}
+        sideCardTravelTimeLabel={place => getSideCardTravelTimeLabel(queryClient, place, travelTimeOrigin, storedAnswers.transport)}
         showPlaceName={cardDisplayPreferences.showPlaceName}
         showPublicTransitTime={
           cardDisplayPreferences.showPublicTransitTime
