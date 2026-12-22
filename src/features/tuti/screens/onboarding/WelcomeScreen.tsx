@@ -12,7 +12,7 @@ import { BackButton, BaseButton, ButtonLink, PrimaryButton, TextButton } from "@
 import { ANDROID_BACK_EVENT } from "@/features/tuti/navigation/androidBack";
 import { exampleReadingStyles, WelcomeHarumadiSample } from "./WelcomeHarumadiSample";
 import { WELCOME_GUIDE, type WelcomeGuideStep } from "@/shared/tuti/welcomeGuide";
-import { WELCOME_STORIES, type WelcomeHarumadiOrigin, type WelcomeHarumadiPage } from "@/shared/tuti/welcomeHarumadi";
+import { WELCOME_EXAMPLES as examples, WELCOME_STORIES, type WelcomeHarumadiOrigin, type WelcomeHarumadiPage } from "@/shared/tuti/welcomeHarumadi";
 import { loginPath } from "@/lib/loginContinuation";
 
 export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onGuideBack, onBookOpen }: {
@@ -79,12 +79,6 @@ export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onG
   </Frame>;
 }
 
-const examples = [
-  { page: 1, date: "6월 23일", photo: "/welcome/dog-walk-example-v3.webp", alt: "산책하다 뒤돌아보는 반려견", story: WELCOME_STORIES.walk },
-  { page: 2, date: "6월 25일", photo: "/welcome/cat-at-home-example-v3.webp", alt: "창가 소파에서 잠든 반려묘", story: null },
-  { page: 3, date: "6월 28일", photo: null, alt: "", story: WELCOME_STORIES.solo },
-] as const;
-
 const tapSlop = 12;
 
 function cardPull(dy: number, limit: number) {
@@ -103,8 +97,8 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
   const swiped = useRef(false);
   const wheelReadyAt = useRef(0);
   const current = examples[index];
-  function turn() {
-    setIndex(currentIndex => (currentIndex + 1) % examples.length);
+  function turn(direction: 1 | -1) {
+    setIndex(currentIndex => (currentIndex + direction + examples.length) % examples.length);
   }
   function endDrag(stack: HTMLButtonElement) {
     start.current = null;
@@ -118,13 +112,13 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
     const now = performance.now();
     const newGesture = now >= wheelReadyAt.current;
     wheelReadyAt.current = now + 140;
-    if (newGesture) turn();
+    if (newGesture) turn(event.deltaY > 0 ? 1 : -1);
   }}>
     <Stack type="button" aria-live="polite"
       onKeyDown={event => {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();
-        if (!start.current) turn();
+        if (!start.current) turn(event.key === "ArrowUp" ? 1 : -1);
       }}
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0 || start.current) return;
@@ -146,7 +140,7 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
         if (Math.abs(dy) <= tapSlop) start.current.vertical = false;
         else if (Math.abs(dy) > Math.abs(event.clientX - x)) start.current.vertical = true;
         const pull = cardPull(dy, limit);
-        stack.dataset.dragging = "true";
+        stack.dataset.dragging = dy > 0 ? "next" : "previous";
         stack.style.setProperty("--pull", pull + "px");
         stack.style.setProperty("--progress", String(Math.min(1, Math.abs(pull) / (limit * .8))));
       }}
@@ -164,7 +158,7 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
         const verticalDrag = start.current.vertical || distance > Math.abs(horizontal);
         endDrag(event.currentTarget);
         swiped.current ||= Math.hypot(horizontal, vertical) > tapSlop;
-        if (verticalDrag && distance > tapSlop) turn();
+        if (verticalDrag && distance > tapSlop) turn(vertical > 0 ? 1 : -1);
       }}
       onClick={event => {
         if (event.detail && swiped.current) return;
@@ -176,8 +170,8 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
           data-depth={(position - index + examples.length) % examples.length}>
           {item.photo && <Image src={item.photo} alt={item.alt} fill sizes="(max-width: 480px) 90vw, 420px"
             priority={position === 0} draggable={false} />}
-          <Caption data-photo={item.photo ? "" : undefined}>
-            <span>{item.date}</span>{item.story}
+          <Caption data-photo={item.photo ? "" : undefined} data-story={item.story ? "" : undefined}>
+            <span>6월 {item.day}일</span>{item.story}
           </Caption>
         </Moment>
       ))}
@@ -217,11 +211,11 @@ const Gallery = styled.section`
   mask-image: linear-gradient(transparent, black 10px, black calc(100% - 10px), transparent);
   container-type: size; display: grid; justify-items: center;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: center;
-  > * { grid-area: 1 / 1; width: min(100%, 85cqh, 420px); margin-top: 8cqh; }
+  > * { grid-area: 1 / 1; width: min(100%, 85cqh, 420px); }
   min-width: 0; min-height: 0;
 `;
 const Stack = styled(BaseButton)`
-  height: min(90cqh, 125cqw, 525px);
+  height: min(70cqh, 104cqw, 438px);
   position: relative; isolation: isolate;
   padding: 0; background: transparent; border-radius: 28px;
   touch-action: pinch-zoom; user-select: none;
@@ -236,8 +230,10 @@ const Stack = styled(BaseButton)`
       }
     }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    &[data-dragging] [data-depth="1"] {
+  &[data-dragging="next"] [data-depth="1"],
+  &[data-dragging="previous"] [data-depth="4"] {
+    z-index: 4;
+    @media (prefers-reduced-motion: no-preference) {
       transition: none;
       --rest: calc(1 - var(--progress));
     }
@@ -248,9 +244,13 @@ const Moment = styled.span`
   background: var(--color-secondary-200);
   box-shadow: 0 8px 20px rgb(27 34 42 / 10%);
   img { object-fit: cover; pointer-events: none; }
-  &[data-depth="0"] { z-index: 4; }
-  &[data-depth="1"] { z-index: 2; --offset: -7%; --shrink: .06; --tilt: 1.7deg; --fade: .12; }
-  &[data-depth="2"] { z-index: 1; --offset: -14%; --shrink: .12; --tilt: -2deg; --fade: .26; }
+  &[data-depth="0"] { z-index: 5; }
+  &[data-depth="1"] { --offset: -12%; --tilt: 1.5deg; }
+  &[data-depth="2"] { --offset: -24%; --tilt: -1.6deg; }
+  &[data-depth="3"] { --offset: 24%; --tilt: 1.4deg; }
+  &[data-depth="4"] { --offset: 12%; --tilt: -1.2deg; }
+  &[data-depth="1"], &[data-depth="4"] { z-index: 2; --shrink: .05; --fade: .12; }
+  &[data-depth="2"], &[data-depth="3"] { z-index: 1; --shrink: .1; --fade: .26; }
   &:not([data-depth="0"]) {
     --rest: 1;
     transform: translateY(calc(var(--offset) * var(--rest)))
@@ -262,6 +262,8 @@ const Moment = styled.span`
   }
 `;
 const Caption = styled.span`
+  [data-depth]:not([data-depth="0"]) & { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) { transition: opacity 180ms ease; }
   position: absolute; inset: 0;
   display: flex; flex-direction: column; justify-content: center;
   text-align: left; padding: 8%; white-space: pre-line; word-break: keep-all;
@@ -275,8 +277,14 @@ const Caption = styled.span`
   }
   &[data-photo] {
     justify-content: flex-end; color: white;
-    background: linear-gradient(transparent 38%, rgb(9 13 18 / 48%) 72%, rgb(9 13 18 / 80%));
     text-shadow: 0 1px 4px rgb(9 13 18 / 45%);
+  }
+  &[data-photo][data-story] {
+    background: linear-gradient(transparent 38%, rgb(9 13 18 / 48%) 72%, rgb(9 13 18 / 80%));
+  }
+  &[data-photo]:not([data-story]) span {
+    margin-bottom: 0;
+    text-shadow: 0 1px 3px rgb(9 13 18 / 85%);
   }
 `;
 

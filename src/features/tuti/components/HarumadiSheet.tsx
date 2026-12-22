@@ -10,7 +10,7 @@ import { HARUMADI_READING_TYPE as reading } from "@/shared/harumadi/readingTypog
 import { HARUMADI_READING_LAYOUT as readingLayout } from "@/shared/harumadi/readingTypography";
 import { readerMetaLabel } from "@/shared/harumadi/readerText";
 import { getHarumadiPaperPalette, type HarumadiPaperColor } from "@/shared/harumadi/colors";
-import { WELCOME_STORIES } from "@/shared/tuti/welcomeHarumadi";
+import { WELCOME_EXAMPLES } from "@/shared/tuti/welcomeHarumadi";
 
 /** 인쇄 예시의 지면 기하는 공유하되 실제 읽기의 글자·배치는 화면용 규칙을 쓴다. */
 export function HarumadiPageSheet({ page, coverStyle, paperColor = "white", number, compactCover = false, preview = false }: { page: HarumadiReaderPage; coverStyle: HarumadiPdfCoverStyle; paperColor?: HarumadiPaperColor; number: number; compactCover?: boolean; preview?: boolean }) {
@@ -47,38 +47,38 @@ export function HarumadiPageSheet({ page, coverStyle, paperColor = "white", numb
   </TextFrame><Folio number={number} /></TextPaper></Sheet>;
 }
 
-const walkPhoto = "/welcome/dog-walk-example-v3.webp";
+const firstExample = WELCOME_EXAMPLES[0];
 const coverPalette = getHarumadiPdfCoverPalette("green-image");
 
 /** 실제 PDF의 A5 레이아웃 수치를 공유하는 HTML 예시. */
-export function WelcomeHarumadiSample({ page, priority = false }: { page: "cover" | "page" | "photo" | "text"; priority?: boolean }) {
-  if (page === "photo") return <Sheet data-harumadi-pdf-sample="photo">
+export function WelcomeHarumadiSample({ page, priority = false }: {
+  page: "cover" | "page" | typeof WELCOME_EXAMPLES[number]["page"];
+  priority?: boolean;
+}) {
+  if (page === "cover") return <Sheet data-harumadi-pdf-sample="cover">
+    <CoverPaper $cover>
+      <CoverHeader><span>2026.06.23<br />- 2026.06.30</span><span>함께 살아가는 날들</span></CoverHeader>
+      <CoverBody><CoverPhoto><Image src={firstExample.photo} alt={firstExample.alt} fill sizes="200px" priority={priority} /></CoverPhoto></CoverBody>
+      <CoverMark>Tuti</CoverMark>
+    </CoverPaper>
+  </Sheet>;
+
+  const item = page === "page" ? firstExample : WELCOME_EXAMPLES[page - 1];
+  const date = "2026.06." + item.day;
+  if (!item.story) return <Sheet data-harumadi-pdf-sample="photo">
     <PhotoOnlyPaper $cover={false}>
-      <PhotoHeader date="2026.06.25" place="우리 집 창가" />
-      <PhotoOnlyBody><PhotoOnly><Image src="/welcome/cat-at-home-example-v3.webp" alt="창가 소파에서 잠든 반려묘를 사진만으로 담은 마디 예시" fill sizes="(max-width: 600px) 80vw, 400px" priority={priority} /></PhotoOnly></PhotoOnlyBody>
-      <Folio number={2} />
+      <PhotoHeader date={date} place={item.place} />
+      <PhotoOnlyBody><PhotoOnly><Image src={item.photo} alt={item.alt} fill sizes="(max-width: 600px) 80vw, 400px" priority={priority} /></PhotoOnly></PhotoOnlyBody>
+      <Folio number={item.page} />
     </PhotoOnlyPaper>
   </Sheet>;
-  if (page === "text") return <Sheet data-harumadi-pdf-sample="text">
-    <TextPaper $cover={false}>
-      <TextFrame>
-        <TextMeta>2026-06-28 · 퇴근길</TextMeta>
-        <TextBody>{WELCOME_STORIES.solo}</TextBody>
-      </TextFrame>
-      <Folio number={3} />
-    </TextPaper>
-  </Sheet>;
-  return <Sheet data-harumadi-pdf-sample={page}>
-    {page === "cover" ? <CoverPaper $cover>
-      <CoverHeader><span>2026.06.23<br />- 2026.06.28</span><span>함께 살아가는 날들</span></CoverHeader>
-      <CoverBody><CoverPhoto><Image src={walkPhoto} alt="반려견과 산책한 오후의 예시 사진" fill sizes="200px" priority={priority} /></CoverPhoto></CoverBody>
-      <CoverMark>Tuti</CoverMark>
-    </CoverPaper> : <PhotoPaper $cover={false}>
-      <PhotoHeader date="2026.06.23" place="동네 산책길" />
-      <Photo $preview><Image src={walkPhoto} alt="반려견과 산책한 오후의 예시 사진" fill sizes="(max-width: 600px) 60vw, 320px" priority={priority} /></Photo>
-      <Story data-example-story><Body>{WELCOME_STORIES.walk}</Body></Story>
-      <Folio number={1} />
-    </PhotoPaper>}
+  return <Sheet data-harumadi-pdf-sample="page">
+    <PhotoPaper $cover={false}>
+      <PhotoHeader date={date} place={item.place} />
+      <Photo $preview><Image src={item.photo} alt={item.alt} fill sizes="(max-width: 600px) 60vw, 320px" priority={priority} /></Photo>
+      <Story data-example-story><Body>{item.story}</Body></Story>
+      <Folio number={item.page} />
+    </PhotoPaper>
   </Sheet>;
 }
 

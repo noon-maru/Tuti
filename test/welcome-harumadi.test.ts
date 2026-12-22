@@ -1,20 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { WELCOME_STORIES, parseWelcomeHarumadiPage, welcomeHarumadiPath, welcomeHarumadiTurn, welcomeHarumadiNeighbor, WELCOME_HARUMADI_LAST_PAGE, WELCOME_HARUMADI_PAGE_COUNT } from "../src/shared/tuti/welcomeHarumadi";
+import { WELCOME_EXAMPLES, WELCOME_STORIES, parseWelcomeHarumadiPage, welcomeHarumadiPath, welcomeHarumadiTurn, welcomeHarumadiNeighbor, WELCOME_HARUMADI_LAST_PAGE, WELCOME_HARUMADI_PAGE_COUNT } from "../src/shared/tuti/welcomeHarumadi";
 import { getWelcomeHarumadiOrigin, setWelcomeHarumadiOrigin, takeWelcomeHarumadiOrigin } from "../src/lib/welcomeHarumadiNavigation";
 
 test("2.0 예시는 반려견 외출·반려묘 실내·나 자신의 하루를 함께 보여준다", () => {
   const source = readFileSync("src/features/tuti/components/HarumadiSheet.tsx", "utf8");
-  assert.match(source, /<Body>\{WELCOME_STORIES.walk\}/);
-  assert.match(source, /우리 집 창가/);
-  assert.match(source, /<TextBody>\{WELCOME_STORIES.solo\}/);
-  for (const line of Object.values(WELCOME_STORIES)) assert.doesNotMatch(line, /\n/);
-  for (const asset of ["dog-walk-example-v3", "cat-at-home-example-v3"]) {
-    assert.ok(readFileSync(`public/welcome/${asset}.webp`).length > 0);
-    assert.match(source, new RegExp(asset));
+  assert.deepEqual(WELCOME_EXAMPLES.map(item => item.page), [1, 2, 3, 4, 5]);
+  assert.equal(WELCOME_EXAMPLES.length + 2, WELCOME_HARUMADI_PAGE_COUNT);
+  assert.equal(WELCOME_EXAMPLES[0].story, WELCOME_STORIES.walk);
+  assert.equal(WELCOME_EXAMPLES[1].story, null);
+  assert.equal(WELCOME_EXAMPLES[2].story, WELCOME_STORIES.solo);
+  assert.equal(WELCOME_EXAMPLES[2].photo, "/welcome/bakery-tray.webp");
+  assert.equal(WELCOME_EXAMPLES[4].photo, "/welcome/bus-ride.webp");
+  assert.equal(WELCOME_EXAMPLES[4].story, null);
+  for (const item of WELCOME_EXAMPLES) {
+    if (item.story) assert.doesNotMatch(item.story, /\n/);
+    assert.ok(readFileSync("public" + item.photo).length > 0);
   }
-  assert.doesNotMatch(source, /shared-afternoon-example/);
+  assert.match(source, /WELCOME_EXAMPLES\[page - 1\]/);
   const layout = readFileSync("src/app/layout.tsx", "utf8");
   assert.match(layout, /라이프로그 서비스/);
   assert.doesNotMatch(layout, /친구와의 하루도/);
@@ -49,10 +53,10 @@ test("엔트리는 짧은 소개·예시·첫 마디 행동에 집중하고 이�
 });
 
 test("하루마디 예시는 별도 화면이며 기본 진입은 눌렀던 본문 페이지다", () => {
-  assert.equal(WELCOME_HARUMADI_PAGE_COUNT, 5);
-  assert.equal(WELCOME_HARUMADI_LAST_PAGE, 4);
-  for (const value of [null, "invalid", "-1", "5"]) assert.equal(parseWelcomeHarumadiPage(value), 1);
-  for (const page of [0, 1, 2, 3, 4] as const) {
+  assert.equal(WELCOME_HARUMADI_PAGE_COUNT, 7);
+  assert.equal(WELCOME_HARUMADI_LAST_PAGE, 6);
+  for (const value of [null, "invalid", "-1", "7", "05"]) assert.equal(parseWelcomeHarumadiPage(value), 1);
+  for (const page of [0, 1, 2, 3, 4, 5, 6] as const) {
     assert.equal(parseWelcomeHarumadiPage(String(page)), page);
     assert.equal(welcomeHarumadiPath(page), `/harumadi/example?page=${page}`);
     assert.equal(welcomeHarumadiPath(page, "library"), `/harumadi/example?page=${page}&from=library`);
@@ -61,16 +65,16 @@ test("하루마디 예시는 별도 화면이며 기본 진입은 눌렀던 본�
 
 test("사진 전용 예시는 실제 PDF처럼 날짜·장소·쪽번호와 고정 높이 사진을 보여준다", () => {
   const sample = readFileSync("src/features/tuti/components/HarumadiSheet.tsx", "utf8");
-  const photo = sample.slice(sample.indexOf('if (page === "photo")'), sample.indexOf('if (page === "text")'));
+  const photo = sample.slice(sample.indexOf("if (!item.story)"), sample.indexOf('return <Sheet data-harumadi-pdf-sample="page"'));
   assert.match(photo, /data-harumadi-pdf-sample="photo"/);
   assert.equal((photo.match(/<Image /g) ?? []).length, 1);
-  assert.match(photo, /<PhotoHeader date="2026.06.25" place="우리 집 창가"/);
-  assert.match(photo, /<Folio number=\{2\}/);
+  assert.match(photo, /<PhotoHeader date=\{date\} place=\{item.place\}/);
+  assert.match(photo, /<Folio number=\{item.page\}/);
   assert.match(sample, /height: \$\{pt\(layout.photo.imageHeight\)\}/);
   assert.match(sample, /img \{ object-fit: cover; \}/);
   assert.doesNotMatch(photo, /<Story|<Title|<Body/);
   const preview = readFileSync("src/features/tuti/screens/onboarding/WelcomeHarumadiPreview.tsx", "utf8");
-  assert.match(preview, /page === 2 \? "photo" : "text"/);
+  assert.match(preview, /page === 0 \? "cover" : page/);
 });
 
 test("예시는 독립 경로에서 쪽 이동은 replace, 닫기는 실제 히스토리 back을 사용한다", () => {
@@ -99,7 +103,9 @@ test("화면 분리 후에도 펼치기 좌표를 전달하며 읽기 재시도�
 
 test("좌우 영역과 버튼은 동일한 페이지 경계 규칙을 사용한다", () => {
   assert.equal(welcomeHarumadiNeighbor(0, -1), null);
-  assert.equal(welcomeHarumadiNeighbor(4, 1), null);
+  assert.equal(welcomeHarumadiNeighbor(4, 1), 5);
+  assert.equal(welcomeHarumadiNeighbor(5, 1), 6);
+  assert.equal(welcomeHarumadiNeighbor(6, 1), null);
   assert.equal(welcomeHarumadiNeighbor(3, 1), 4);
   assert.equal(welcomeHarumadiNeighbor(4, -1), 3);
   assert.equal(welcomeHarumadiNeighbor(0, 1), 1);
@@ -110,7 +116,7 @@ test("좌우 영역과 버튼은 동일한 페이지 경계 규칙을 사용한�
 });
 
 test("이전·다음 쪽은 같은 축·각도·시간을 쓰며 프레임과 가속 곡선까지 서로 역재생한다", () => {
-  for (const [previous, next] of [[0, 1], [1, 2], [2, 3], [3, 4], [0, 4]] as const) {
+  for (const [previous, next] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [0, 6]] as const) {
     const forward = welcomeHarumadiTurn(previous, next);
     const backward = welcomeHarumadiTurn(next, previous);
     assert.equal(forward.phase, "exit");

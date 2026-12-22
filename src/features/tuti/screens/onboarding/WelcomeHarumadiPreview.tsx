@@ -148,7 +148,7 @@ export function WelcomeHarumadiPreview({ page, origin, showGuide, onPageChange, 
 }
 
 function HarumadiPageContent({ page, showGuide, onRecord }: { page: WelcomeHarumadiPage; showGuide: boolean; onRecord: () => void }) {
-  if (page !== WELCOME_HARUMADI_LAST_PAGE) return <WelcomeHarumadiSample page={page === 0 ? "cover" : page === 1 ? "page" : page === 2 ? "photo" : "text"} priority />;
+  if (page !== WELCOME_HARUMADI_LAST_PAGE) return <WelcomeHarumadiSample page={page === 0 ? "cover" : page} priority />;
   return <Ending>
     <EndingCopy>
       <h2>이제 우리의<br />첫 마디를 남겨볼까요?</h2>
