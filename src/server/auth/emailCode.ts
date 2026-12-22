@@ -7,7 +7,6 @@ import {
 import {
   AppReviewAuthConfigurationError,
   getAppReviewAuthConfig,
-  isAppReviewEmail,
   type AppReviewAuthConfig,
 } from "@/server/auth/appReview";
 import {
@@ -51,13 +50,12 @@ export async function requestEmailCode(input: EmailCodeRequest) {
   try {
     assertAccountAuthEnabled();
     const email = parseEmail(input);
-    const appReviewConfig = readAppReviewAuthConfig();
-    appReviewAccount = isAppReviewEmail(email, appReviewConfig);
-    deliveryMode = getDeliveryMode(appReviewConfig, appReviewAccount);
+    const appReviewConfig = readAppReviewAuthConfig(email);
+    appReviewAccount = appReviewConfig !== null;
+    deliveryMode = appReviewAccount ? "app_review_password" : "smtp";
     const response = await createAndDeliverEmailCode(
       email,
       appReviewConfig,
-      appReviewAccount,
     );
 
     await writeEmailAuthAudit({
@@ -86,7 +84,6 @@ export async function requestEmailCode(input: EmailCodeRequest) {
 async function createAndDeliverEmailCode(
   email: string,
   appReviewConfig: AppReviewAuthConfig | null,
-  appReviewAccount: boolean,
 ): Promise<EmailCodeRequestResponse> {
   await purgeExpiredAuthRecordsIfDue();
   const requestWindowStart = minutesAgo(REQUEST_WINDOW_MINUTES);
@@ -106,8 +103,8 @@ async function createAndDeliverEmailCode(
   }
 
   const id = randomUUID();
-  const code = appReviewAccount
-    ? appReviewConfig!.credential
+  const code = appReviewConfig
+    ? appReviewConfig.credential
     : randomInt(0, 1_000_000).toString().padStart(6, "0");
   const expiresAt = new Date();
   expiresAt.setMinutes(expiresAt.getMinutes() + CODE_LIFETIME_MINUTES);
@@ -132,7 +129,7 @@ async function createAndDeliverEmailCode(
     }),
   ]);
 
-  if (!appReviewAccount) {
+  if (!appReviewConfig) {
     try {
       await sendEmailVerificationCode(email, code);
     } catch (error) {
@@ -143,11 +140,11 @@ async function createAndDeliverEmailCode(
 
   return {
     expiresInSeconds: CODE_LIFETIME_MINUTES * 60,
-    message: appReviewAccount
+    message: appReviewConfig
       ? "비밀번호를 입력해주세요."
       : "인증코드를 보냈어요.",
-    verificationMethod: appReviewAccount
-      ? appReviewConfig!.verificationMethod
+    verificationMethod: appReviewConfig
+      ? appReviewConfig.verificationMethod
       : "code",
   };
 }
@@ -163,14 +160,14 @@ export async function verifyEmailCode(
   try {
     assertAccountAuthEnabled();
     const email = parseEmail(input);
-    const appReviewConfig = readAppReviewAuthConfig();
-    appReviewAccount = isAppReviewEmail(email, appReviewConfig);
-    deliveryMode = getDeliveryMode(appReviewConfig, appReviewAccount);
+    const appReviewConfig = readAppReviewAuthConfig(email);
+    appReviewAccount = appReviewConfig !== null;
+    deliveryMode = appReviewAccount ? "app_review_password" : "smtp";
     const result = await verifyParsedEmailCode(
       currentUser,
       input,
       email,
-      appReviewAccount ? appReviewConfig : null,
+      appReviewConfig,
     );
 
     await writeEmailAuthAudit({
@@ -410,14 +407,6 @@ function parseCredential(
   return code;
 }
 
-function getDeliveryMode(
-  appReviewConfig: AppReviewAuthConfig | null,
-  appReviewAccount: boolean,
-): EmailAuthDeliveryMode {
-  if (!appReviewAccount || !appReviewConfig) return "smtp";
-  return "app_review_password";
-}
-
 function parseJournalResolution(
   input: EmailCodeVerification,
 ): AccountJournalResolution | undefined {
@@ -451,9 +440,9 @@ function minutesAgo(minutes: number) {
   return new Date(Date.now() - minutes * 60 * 1000);
 }
 
-function readAppReviewAuthConfig() {
+function readAppReviewAuthConfig(email: string) {
   try {
-    return getAppReviewAuthConfig();
+    return getAppReviewAuthConfig(email);
   } catch (error) {
     if (error instanceof AppReviewAuthConfigurationError) {
       throw new AccountAuthError(error.message, error.code, 503);

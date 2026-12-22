@@ -18,11 +18,12 @@ export class AppReviewAuthConfigurationError extends Error {
   }
 }
 
-export function getAppReviewAuthConfig(
-  environment: AuthEnvironment = process.env,
+function parseAppReviewAuthConfig(
+  configuredEmail: string | undefined,
+  configuredPassword: string | undefined,
 ): AppReviewAuthConfig | null {
-  const email = environment.AUTH_APP_REVIEW_EMAIL?.trim().toLowerCase() ?? "";
-  const password = environment.AUTH_APP_REVIEW_PASSWORD?.trim() ?? "";
+  const email = configuredEmail?.trim().toLowerCase() ?? "";
+  const password = configuredPassword?.trim() ?? "";
   if (!email && !password) return null;
 
   if (!EMAIL_PATTERN.test(email)) {
@@ -43,9 +44,21 @@ export function getAppReviewAuthConfig(
   };
 }
 
-export function isAppReviewEmail(
+export function getAppReviewAuthConfig(
   email: string,
-  config: AppReviewAuthConfig | null,
-) {
-  return config !== null && email === config.email;
+  environment: AuthEnvironment = process.env,
+): AppReviewAuthConfig | null {
+  const primary = parseAppReviewAuthConfig(
+    environment.AUTH_APP_REVIEW_EMAIL,
+    environment.AUTH_APP_REVIEW_PASSWORD,
+  );
+  const secondary = parseAppReviewAuthConfig(
+    environment.AUTH_APP_REVIEW_SECONDARY_EMAIL,
+    environment.AUTH_APP_REVIEW_SECONDARY_PASSWORD,
+  );
+  if (primary && secondary && primary.email === secondary.email) {
+    throw new AppReviewAuthConfigurationError();
+  }
+  if (primary?.email === email) return primary;
+  return secondary?.email === email ? secondary : null;
 }

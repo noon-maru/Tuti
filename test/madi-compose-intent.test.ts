@@ -13,9 +13,11 @@ import { renderWithQueryClient } from "./fixtures/renderWithQueryClient";
 test("전역 작성과 선택 책 작성을 공통 문구로 구분하고 기존 대상·제스처를 유지한다", t => {
   const client = new QueryClient();
   t.after(() => client.clear());
-  const router: AppRouterInstance = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, async prefetch() {} };
+  const router = {
+    back() {}, forward() {}, refresh() {}, push() {}, replace() {}, async prefetch() {}, bfcacheId: "test",
+  };
   for (const active of ["harumadi", "explore"] as const) {
-    const html = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router },
+    const html = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router satisfies AppRouterInstance },
       createElement(QueryClientProvider, { client }, createElement(MainNavigation, { active }))));
     assert.match(html, />마디 남기기<\/button>/);
     assert.match(html, new RegExp(`aria-description="${MADI_COMPOSE_COPY.chooseAfterSave}"`));
