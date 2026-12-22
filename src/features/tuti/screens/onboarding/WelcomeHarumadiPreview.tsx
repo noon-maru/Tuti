@@ -1,16 +1,19 @@
 "use client";
 
+import Link from "next/link";
+import { welcomeGuidePath } from "@/shared/tuti/welcomeGuide";
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BackButton, BaseButton, Button, PrimaryButton } from "@/features/tuti/components/buttons";
+import { BackButton, BaseButton, Button, ButtonLink, PrimaryButton } from "@/features/tuti/components/buttons";
 import { ScreenFrame } from "@/features/tuti/components/ScreenFrame";
 import { ANDROID_BACK_EVENT } from "@/features/tuti/navigation/androidBack";
 import { welcomeHarumadiNeighbor, welcomeHarumadiTurn, WELCOME_HARUMADI_LAST_PAGE, WELCOME_HARUMADI_PAGE_COUNT, type WelcomeHarumadiOrigin, type WelcomeHarumadiPage } from "@/shared/tuti/welcomeHarumadi";
-import { WelcomeHarumadiSample } from "./WelcomeHarumadiSample";
+import { exampleReadingStyles, WelcomeHarumadiSample } from "./WelcomeHarumadiSample";
 
-export function WelcomeHarumadiPreview({ page, origin, onPageChange, onRecord, onClose }: {
+export function WelcomeHarumadiPreview({ page, origin, showGuide, onPageChange, onRecord, onClose }: {
   page: WelcomeHarumadiPage;
+  showGuide: boolean;
   origin: WelcomeHarumadiOrigin | null;
   onPageChange: (page: WelcomeHarumadiPage) => void;
   onRecord: () => void;
@@ -120,7 +123,7 @@ export function WelcomeHarumadiPreview({ page, origin, onPageChange, onRecord, o
     </Header>
     <Stage>
       <Page ref={sheet} $ending={page === WELCOME_HARUMADI_LAST_PAGE} $front={retainedPage !== null && page < retainedPage} aria-label={`${page + 1} / ${WELCOME_HARUMADI_PAGE_COUNT}쪽`}>
-        <HarumadiPageContent page={page} onRecord={onRecord} />
+        <HarumadiPageContent page={page} showGuide={showGuide} onRecord={onRecord} />
         <PageEdge type="button" data-harumadi-pdf-edge="previous" aria-label="왼쪽 영역을 눌러 이전 쪽"
           disabled={previous === null || retainedPage !== null}
           onClick={() => turnTo(previous)} />
@@ -131,7 +134,7 @@ export function WelcomeHarumadiPreview({ page, origin, onPageChange, onRecord, o
       {retainedPage !== null && retainedPage !== page && <Page
         ref={retainedSheet} $ending={retainedPage === WELCOME_HARUMADI_LAST_PAGE} $front={retainedPage < page} $retained aria-hidden="true" inert
         data-harumadi-pdf-retained data-harumadi-pdf-outgoing={retainedPage < page ? "" : undefined}>
-        <HarumadiPageContent page={retainedPage} onRecord={onRecord} />
+        <HarumadiPageContent page={retainedPage} showGuide={showGuide} onRecord={onRecord} />
       </Page>}
     </Stage>
     <Navigation aria-label="하루마디 예시 쪽 이동">
@@ -144,7 +147,7 @@ export function WelcomeHarumadiPreview({ page, origin, onPageChange, onRecord, o
   </Frame>;
 }
 
-function HarumadiPageContent({ page, onRecord }: { page: WelcomeHarumadiPage; onRecord: () => void }) {
+function HarumadiPageContent({ page, showGuide, onRecord }: { page: WelcomeHarumadiPage; showGuide: boolean; onRecord: () => void }) {
   if (page !== WELCOME_HARUMADI_LAST_PAGE) return <WelcomeHarumadiSample page={page === 0 ? "cover" : page === 1 ? "page" : page === 2 ? "photo" : "text"} priority />;
   return <Ending>
     <EndingCopy>
@@ -153,6 +156,7 @@ function HarumadiPageContent({ page, onRecord }: { page: WelcomeHarumadiPage; on
     </EndingCopy>
     <EndingActions>
       <RecordButton type="button" onClick={onRecord}>첫 마디 남기기</RecordButton>
+      {showGuide && <ButtonLink as={Link} href={welcomeGuidePath(0)} $tone="text" $size="compact">이용 방법</ButtonLink>}
     </EndingActions>
   </Ending>;
 }
@@ -175,6 +179,7 @@ const Stage = styled.div`
   display: grid; place-items: center; perspective: 1200px;
 `;
 const Page = styled.div<{ $ending: boolean; $front?: boolean; $retained?: boolean }>`
+  ${exampleReadingStyles}
   position: relative;
   width: ${({ $ending }) => $ending ? "100%" : "min(100cqw, calc(100cqh * 148 / 210))"};
   height: ${({ $ending }) => $ending ? "100%" : "auto"};

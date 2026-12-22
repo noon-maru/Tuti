@@ -16,8 +16,7 @@ export function PublicWelcomeFlow() {
   return <WelcomeScreen guideStep={guideStep}
     onRecord={() => router.push(consentEntryPath(welcomeMadiCreatePath(guideStep === null ? "/entry" : welcomeGuidePath(guideStep))))}
     onExplore={() => router.push(consentEntryPath("/explore"))}
-    onBookOpen={origin => { setWelcomeHarumadiOrigin(origin); router.push(welcomeHarumadiPath(WELCOME_HARUMADI_FEATURED_PAGE)); }}
-    onGuideOpen={() => router.push(welcomeGuidePath(0))}
+    onBookOpen={(origin, page = WELCOME_HARUMADI_FEATURED_PAGE) => { setWelcomeHarumadiOrigin(origin); router.push(welcomeHarumadiPath(page)); }}
     onGuideNext={() => { if (guideStep !== null && guideStep < 2) router.replace(welcomeGuidePath((guideStep + 1) as WelcomeGuideStep)); }}
     onGuideBack={() => router.replace(guideStep === null || guideStep === 0 ? "/entry" : welcomeGuidePath((guideStep - 1) as WelcomeGuideStep))}
   />;

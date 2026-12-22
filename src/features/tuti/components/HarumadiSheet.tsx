@@ -49,7 +49,7 @@ export function HarumadiPageSheet({ page, coverStyle, paperColor = "white", numb
 
 const sample = {
   title: "네가 고른 산책길",
-  content: "오늘은 네가 멈추는 곳마다\n나도 잠깐 멈춰 섰다.\n\n익숙한 길에 새로운 냄새가 많았나 봐.",
+  content: "산책한 지 40분.\n아직도 집 앞이다.",
   photo: "/welcome/dog-walk-example-v2.webp",
 };
 const coverPalette = getHarumadiPdfCoverPalette("green-image");
@@ -80,8 +80,8 @@ export function WelcomeHarumadiSample({ page, priority = false }: { page: "cover
       <CoverMark>Tuti</CoverMark>
     </CoverPaper> : <PhotoPaper $cover={false}>
       <PhotoHeader date="2026.06.23" place="동네 산책길" />
-      <Photo><Image src={sample.photo} alt="반려견과 산책한 오후의 예시 사진" fill sizes="(max-width: 600px) 60vw, 320px" priority={priority} /></Photo>
-      <Story><Title>{sample.title}</Title><Body>{sample.content}</Body></Story>
+      <Photo $preview><Image src={sample.photo} alt="반려견과 산책한 오후의 예시 사진" fill sizes="(max-width: 600px) 60vw, 320px" priority={priority} /></Photo>
+      <Story data-example-story><Title>{sample.title}</Title><Body>{sample.content}</Body></Story>
       <Folio number={1} />
     </PhotoPaper>}
   </Sheet>;

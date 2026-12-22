@@ -16,7 +16,7 @@ export function HarumadiExampleFlow({ beforeConsent = false }: { beforeConsent?:
   useEffect(() => { takeWelcomeHarumadiOrigin(); }, []);
   const source = params.get("from") === "library" ? "library" : "welcome";
   const page = parseWelcomeHarumadiPage(params.get("page"));
-  return <WelcomeHarumadiPreview page={page} origin={origin}
+  return <WelcomeHarumadiPreview page={page} origin={origin} showGuide={source === "welcome"}
     onPageChange={next => router.replace(welcomeHarumadiPath(next, source))}
     onRecord={() => {
       const destination = welcomeMadiCreatePath(welcomeHarumadiPath(page, source), source);

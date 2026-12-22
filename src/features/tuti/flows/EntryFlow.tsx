@@ -91,11 +91,10 @@ export function EntryFlow() {
   if (entryStage !== "recommendation-ready" && !questionsRequested) {
     return <WelcomeScreen
       guideStep={guideStep}
-      onBookOpen={(origin) => {
+      onBookOpen={(origin, page = WELCOME_HARUMADI_FEATURED_PAGE) => {
         setWelcomeHarumadiOrigin(origin);
-        router.push(welcomeHarumadiPath(WELCOME_HARUMADI_FEATURED_PAGE));
+        router.push(welcomeHarumadiPath(page));
       }}
-      onGuideOpen={() => router.replace(welcomeGuidePath(0))}
       onGuideNext={() => {
         if (guideStep !== null && guideStep < 2) router.replace(welcomeGuidePath((guideStep + 1) as WelcomeGuideStep));
       }}

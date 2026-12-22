@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-test("책장·첫 화면·질문 상단은 워드마크를 반복하지 않는다", () => {
+test("첫 화면에 워드마크를 두고 책장·질문 상단은 반복하지 않는다", () => {
   const paths = ["flows/LibraryHomeFlow.tsx", "screens/onboarding/WelcomeScreen.tsx", "screens/intake/IntakeScreen.tsx"];
   const sources = paths.map(path => readFileSync(`src/features/tuti/${path}`, "utf8"));
-  for (const source of sources) assert.doesNotMatch(source, /TutiWordmark|HeaderWordmark|<Wordmark/);
+  for (const source of [sources[0], sources[2]]) assert.doesNotMatch(source, /TutiWordmark|HeaderWordmark|<Wordmark/);
   assert.match(sources[0], /label="책장 메뉴"/);
   // The current one-line header uses an auto margin rather than distributing
   // every control with space-between. Preserve the shortcut and action group.
@@ -15,7 +15,7 @@ test("책장·첫 화면·질문 상단은 워드마크를 반복하지 않는�
   assert.doesNotMatch(sources[0], /<h1|ShelfCount/);
   assert.match(sources[1], /이용 방법 이전 화면/);
   assert.match(sources[1], /href=\{loginPath\("\/entry"\)\}/);
-  assert.match(sources[1], /<GuideButton type="button" onClick=\{onGuideOpen\}>이용 방법/);
+  assert.match(sources[1], /<TutiWordmark priority \/>/);
   assert.match(sources[2], /onClick=\{onRestoreRecords\}/);
   assert.match(sources[2], /justify-content: flex-end/);
 });
