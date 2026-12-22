@@ -152,6 +152,24 @@ sudo docker compose -f docker-compose.dev.yml exec -T app pnpm exec prisma migra
 
 ## 개발 화면 캡처 (`browser-qa`)
 
+### Tuti 엔트리 전용
+
+NAS에서 `browser-qa:local` 이미지를 준비하고 개발 앱을 실행한 뒤 Tuti 저장소에서
+`sudo sh scripts/ops/install-entry-capture --apply`로 최초 설치한다. 이미지 ID를 고정하고
+관리자 소유 실행본을 설치한다. 캡처가 성공해야 별도 sudoers 규칙으로 Tutiadmin의
+인자 없는 명령만 허용한다. 실패하면 이전 설정으로 복원한다. 이미지나 도구 변경 시 재설치한다.
+
+```sh
+sudo -n /usr/local/sbin/tuti-entry-capture
+```
+
+개발 앱의 네트워크 안에서 `http://localhost:3000/entry`를 연다(호스트의 5080에 대응).
+앱 파일·Docker 소켓은 마운트하지 않는다. 출력된 `/volume1/tuti-browser-qa/shot.*`에서
+320x568, 390x844, 1440x900 PNG를 확인한다. 로그인·임의 URL·뷰포트 인자는 지원하지 않는다.
+권한 철회 시 전용 규칙 `/etc/sudoers.d/tuti-entry-capture`만 제거한다.
+
+### 여러 앱 공용 (관리자 직접 실행)
+
 NAS의 `source/browser-qa`에 있는 공용 Chromium 도구를 사용한다. Tuti Compose와 별개로
 실행하며 운영 앱·DB, 예약 작업, sudoers는 변경하지 않는다. 이미지가 없거나 캡처 코드가 바뀐 경우에만
 아래 첫 두 줄로 준비한다. 이 빌드는 앱·서버 릴리스 빌드가 아니다.

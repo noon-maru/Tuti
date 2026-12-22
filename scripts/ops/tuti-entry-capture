@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+PATH=/usr/bin:/bin
+export PATH
+umask 077
+[ "$#" -eq 0 ] || { echo '인자 없이 실행하세요.' >&2; exit 2; }
+[ "$(id -u)" = 0 ] && [ "${SUDO_USER:-}" = Tutiadmin ] || exit 1
+cd /
+base=/volume1/tuti-browser-qa
+[ ! -L "$base" ] && [ "$(stat -c '%u:%a' "$base")" = 0:711 ] || exit 1
+image=$(cat "$base/image-id")
+printf '%s\n' "$image" | grep -Eq '^sha256:[0-9a-f]{64}$' || exit 1
+uid=$(id -u Tutiadmin)
+gid=$(id -g Tutiadmin)
+[ "$uid" -gt 0 ] || exit 1
+exec 9>"$base/lock"
+flock -n 9 || { echo '다른 캡처가 진행 중입니다.' >&2; exit 1; }
+output=$(mktemp -d "$base/shot.XXXXXXXX")
+chown "$uid:$gid" "$output"
+printf 'Capture directory: %s\n' "$output"
+
+# No caller-supplied Docker settings, host networking, project files or credentials.
+exec env -i PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/docker run --rm --init \
+  --pull=never --network=container:tuti-dev --user "$uid:$gid" \
+  --cap-drop ALL --security-opt no-new-privileges --read-only --shm-size=256m \
+  --tmpfs /tmp:rw,mode=1777 --env HOME=/tmp --env CI=1 \
+  --mount "type=bind,src=$output,dst=/captures" \
+  --entrypoint node -i "$image" - < /usr/local/sbin/tuti-entry-capture.cjs
