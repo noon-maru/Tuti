@@ -26,7 +26,8 @@ test("예시 화면의 DOM 속성과 클릭·레이어 선택자는 소문자 da
   const preview = read("WelcomeHarumadiPreview");
   for (const source of [sample, screen, preview]) assert.doesNotMatch(source, /data-[a-z-]*[A-Z]/);
   assert.match(sample, /data-harumadi-pdf-sample=/);
-  assert.match(screen, /querySelector\('\[data-harumadi-pdf-sample\]'\)/);
+  assert.match(screen, /event.currentTarget.getBoundingClientRect\(\)/);
+  assert.match(screen, /current.page\);/);
   assert.match(preview, /data-harumadi-pdf-edge="previous"/);
   assert.match(preview, /\[data-harumadi-pdf-edge="previous"\]/);
   assert.match(preview, /data-harumadi-pdf-edge="next"/);
@@ -35,13 +36,13 @@ test("예시 화면의 DOM 속성과 클릭·레이어 선택자는 소문자 da
 
 test("엔트리는 짧은 소개·예시·첫 마디 행동에 집중하고 이용 방법은 예시 끝에 둔다", () => {
   const source = readFileSync("src/features/tuti/screens/onboarding/WelcomeScreen.tsx", "utf8");
-  const actions = source.slice(source.indexOf("<Actions>"), source.indexOf("</Actions>"));
+  const actions = source.slice(source.indexOf("<Entry "), source.indexOf("</Entry>"));
   assert.doesNotMatch(source, /GuideButton|SamplePulse/);
-  assert.match(source, /다른 날도 보기/);
+  assert.match(actions, /<Moments onOpen=\{onBookOpen\}/);
   assert.match(readFileSync("src/features/tuti/screens/onboarding/WelcomeHarumadiPreview.tsx", "utf8"), /welcomeGuidePath\(0\)/);
   assert.doesNotMatch(actions, /onGuideOpen/);
-  assert.match(actions, /onClick=\{onRecord\}>내 하루 남기기/);
-  assert.match(actions, /onClick=\{onExplore\}>나들이 둘러보기/);
+  assert.match(actions, /onClick=\{onRecord\}>시작하기/);
+  assert.doesNotMatch(actions, /onExplore|다른 날도 보기|<p>|<WelcomeHarumadiSample/);
   assert.doesNotMatch(source, /마디는 어떻게 남기나요|infinite/);
   assert.match(source, /prefers-reduced-motion: reduce/);
 });

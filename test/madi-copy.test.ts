@@ -13,9 +13,9 @@ test("둘러보기의 계정 복원 동선은 마디에 한정하지 않고 기�
 
 test("첫 마디는 사진·이야기로 설명하고 시작 동작과 빈 하루마디에 연결한다", () => {
   const welcome = read("screens/onboarding/WelcomeScreen.tsx");
-  assert.match(welcome, /반려동물과 함께한 하루를/);
-  assert.match(welcome, /모인 기록을 책처럼 다시 펼쳐볼 수 있어요/);
-  assert.match(welcome, />내 하루 남기기</);
+  assert.match(welcome, /반려동물과 함께하는/);
+  assert.match(welcome, /나의 하루를 기록해요/);
+  assert.match(welcome, />시작하기</);
   assert.doesNotMatch(welcome, /첫 페이지 만들기/);
   assert.match(read("screens/onboarding/WelcomeHarumadiPreview.tsx"), />첫 마디 남기기</);
   const book = read("flows/HarumadiFlow.tsx");

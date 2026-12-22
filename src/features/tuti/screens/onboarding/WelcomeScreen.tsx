@@ -6,14 +6,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { TutiWordmark } from "@/features/tuti/components/TutiWordmark";
 import { palette } from "@/styles/tokens";
-import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ScreenFrame } from "@/features/tuti/components/ScreenFrame";
 import { BackButton, BaseButton, ButtonLink, PrimaryButton, TextButton } from "@/features/tuti/components/buttons";
 import { ANDROID_BACK_EVENT } from "@/features/tuti/navigation/androidBack";
 import { exampleReadingStyles, WelcomeHarumadiSample } from "./WelcomeHarumadiSample";
 import { WELCOME_GUIDE, type WelcomeGuideStep } from "@/shared/tuti/welcomeGuide";
-import type { WelcomeHarumadiOrigin, WelcomeHarumadiPage } from "@/shared/tuti/welcomeHarumadi";
+import { WELCOME_HARUMADI_SOLO_EXCERPT, type WelcomeHarumadiOrigin, type WelcomeHarumadiPage } from "@/shared/tuti/welcomeHarumadi";
 import { loginPath } from "@/lib/loginContinuation";
 
 export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onGuideBack, onBookOpen }: {
@@ -41,14 +40,26 @@ export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onG
     return () => window.removeEventListener(ANDROID_BACK_EVENT, onBack);
   }, [guideStep, onGuideBack]);
 
+  if (!guide) return <Entry aria-labelledby="welcome-heading" data-welcome-screen>
+    <Header>
+      <TutiWordmark priority />
+      <ButtonLink as={Link} href={loginPath("/entry")} $tone="text" $size="compact">로그인</ButtonLink>
+    </Header>
+    <Moments onOpen={onBookOpen} />
+    <Intro id="welcome-heading" ref={heading} tabIndex={-1}>
+      반려동물과 함께하는<br />나의 하루를 기록해요.
+    </Intro>
+    <NextButton type="button" onClick={onRecord}>시작하기</NextButton>
+  </Entry>;
+
   return <Frame key={guideStep ?? "welcome"} aria-labelledby="welcome-heading" data-welcome-screen>
     <Header>
-      {guide ? <BackButton aria-label="이용 방법 이전 화면" onClick={onGuideBack} /> : <TutiWordmark priority />}
-      {guide ? <StepCount>{guideStep! + 1} / {WELCOME_GUIDE.length}</StepCount> : <ButtonLink as={Link} href={loginPath("/entry")} $tone="text" $size="compact">로그인</ButtonLink>}
+      <BackButton aria-label="이용 방법 이전 화면" onClick={onGuideBack} />
+      <StepCount>{guideStep! + 1} / {WELCOME_GUIDE.length}</StepCount>
     </Header>
     <Copy>
-      <h1 id="welcome-heading" ref={heading} tabIndex={-1}>{guide ? guide.title : "반려동물과 함께한 하루를\n한 권의 책으로."}</h1>
-      <p>{guide ? guide.description : "사진이나 짧은 글을 남기면\n모인 기록을 책처럼 다시 펼쳐볼 수 있어요."}</p>
+      <h1 id="welcome-heading" ref={heading} tabIndex={-1}>{guide.title}</h1>
+      <p>{guide.description}</p>
     </Copy>
     <Visual>
       {guideStep === 1 ? <StoryExample aria-label="사진과 짧은 이야기 예시">
@@ -56,39 +67,39 @@ export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onG
         <p>커튼을 걷어 달라길래<br />나도 같이 밖을 좀 봤다.</p>
       </StoryExample> : guideStep === 0 ? <PhotoExample>
         <Image src="/welcome/dog-walk-example-v2.webp" alt="반려견과 동네를 산책하는 사진 예시" fill sizes="(max-width: 600px) 70vw, 280px" />
-      </PhotoExample> : <WelcomeBook onOpen={onBookOpen} />}
+      </PhotoExample> : <GuideBook type="button" aria-label="산책 기록 예시 펼쳐보기" onClick={event => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        onBookOpen({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }, 1);
+      }}><WelcomeHarumadiSample page="page" priority /></GuideBook>}
     </Visual>
     <Actions>
-      {guide ? <>
-        <NextButton type="button" onClick={guideStep === 2 ? onRecord : onGuideNext}>{guideStep === 2 ? "첫 마디 남기기" : "다음"}</NextButton>
-        <SubButton type="button" onClick={guideStep === 2 ? onExplore : onRecord}>{guideStep === 2 ? "나들이 찾아보기" : "바로 첫 마디 남기기"}</SubButton>
-      </> : <>
-        <NextButton type="button" onClick={onRecord}>내 하루 남기기</NextButton>
-        <ExploreButton type="button" onClick={onExplore}>나들이 둘러보기</ExploreButton>
-      </>}
+      <NextButton type="button" onClick={guideStep === 2 ? onRecord : onGuideNext}>{guideStep === 2 ? "첫 마디 남기기" : "다음"}</NextButton>
+      <SubButton type="button" onClick={guideStep === 2 ? onExplore : onRecord}>{guideStep === 2 ? "나들이 찾아보기" : "바로 첫 마디 남기기"}</SubButton>
     </Actions>
   </Frame>;
 }
 
 const examples = [
-  { page: 1, kind: "page" },
-  { page: 2, kind: "photo" },
-  { page: 3, kind: "text" },
+  { page: 1, date: "6월 23일", photo: "/welcome/dog-walk-example-v2.webp", alt: "반려견과 동네 산책길에서", story: "산책한 지 40분.\n아직도 집 앞이다." },
+  { page: 2, date: "6월 25일", photo: "/welcome/cat-at-home-example-v2.webp", alt: "창가에서 쉬는 반려묘", story: "커튼을 걷어 달라길래\n나도 같이 밖을 좀 봤다." },
+  { page: 3, date: "6월 28일", photo: null, alt: "", story: WELCOME_HARUMADI_SOLO_EXCERPT },
 ] as const;
 
-function WelcomeBook({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin | null, page: WelcomeHarumadiPage) => void }) {
-  const [hasTurned, setHasTurned] = useState(false);
+function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: WelcomeHarumadiPage) => void }) {
   const [index, setIndex] = useState(0);
   const start = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const current = examples[index];
-  const previous = examples[index - 1];
   function turn(direction: number) {
-    setHasTurned(true);
     setIndex(value => (value + direction + examples.length) % examples.length);
   }
-  return <HarumadiFigure>
-    <HarumadiButton type="button" aria-live="polite"
+  return <Gallery aria-label="일상 기록 예시">
+    <Stack type="button" aria-live="polite"
+      onKeyDown={event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        turn(event.key === "ArrowLeft" ? -1 : 1);
+      }}
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0) return;
         start.current = { x: event.clientX, y: event.clientY };
@@ -107,20 +118,103 @@ function WelcomeBook({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin | null
       }}
       onClick={event => {
         if (event.detail && swiped.current) return;
-        const rect = event.currentTarget.querySelector('[data-harumadi-pdf-sample]')?.getBoundingClientRect();
-        onOpen(rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null, current.page);
+        const rect = event.currentTarget.getBoundingClientRect();
+        onOpen({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }, current.page);
       }}>
-      <RightPage key={current.kind} data-turn={hasTurned || undefined}>
-        <WelcomeHarumadiSample page={current.kind} priority />
-      </RightPage>
-      <LeftPage aria-hidden="true">
-        {previous && <WelcomeHarumadiSample page={previous.kind} />}
-      </LeftPage>
-      <HiddenLabel>예시 {current.page}쪽 크게 보기</HiddenLabel>
-    </HarumadiButton>
-    <OtherDay type="button" onClick={() => turn(1)}>다른 날도 보기<ChevronRight size={15} aria-hidden="true" /></OtherDay>
-  </HarumadiFigure>;
+      {examples.map((item, position) => (
+        <Moment key={item.page} aria-hidden={position !== index}
+          data-depth={(position - index + examples.length) % examples.length}>
+          {item.photo && <Image src={item.photo} alt={item.alt} fill sizes="(max-width: 480px) 90vw, 420px"
+            priority={position === 0} draggable={false} />}
+          <Caption data-photo={item.photo ? "" : undefined}>
+            <span>{item.date}</span>{item.story}
+          </Caption>
+        </Moment>
+      ))}
+      <HiddenLabel>예시 {current.page}쪽 펼쳐보기</HiddenLabel>
+    </Stack>
+    <Dots>
+      {examples.map((item, position) => <Dot key={item.page} type="button"
+        aria-label={item.date + " 기록 보기"} aria-pressed={index === position}
+        onClick={() => setIndex(position)} />)}
+    </Dots>
+  </Gallery>;
 }
+
+const Entry = styled(ScreenFrame)`
+  display: grid;
+  grid-template-rows: auto minmax(280px, 1fr) auto auto;
+  gap: clamp(10px, 2.6cqh, 26px);
+  background: var(--color-surface);
+  overflow: hidden auto;
+  --screen-padding-top: calc(clamp(12px, 3.6cqh, 36px) + var(--app-safe-area-top, 0px));
+  --screen-padding-bottom: calc(clamp(18px, 4cqh, 36px) + var(--app-safe-area-bottom, 0px));
+  @container app-viewport (max-height: 620px) { gap: 8px; }
+  @container app-viewport (min-aspect-ratio: 1/1) and (max-height: 540px) {
+    grid-template: auto minmax(0, 1fr) auto / 1fr 1fr;
+    > header { grid-column: 1 / -1; }
+    > section { grid-row: 2 / 4; }
+    > h1 { align-self: center; font-size: clamp(16px, 4.2cqw, 24px); }
+  }
+`;
+const Intro = styled.h1`
+  text-align: center; font-family: var(--font-emotional);
+  font-size: clamp(21px, 6.2cqw, 27px); line-height: 1.42;
+  font-weight: 600; letter-spacing: var(--letter-spacing-heading);
+  margin: 0 0 1cqh; word-break: keep-all;
+  &:focus { outline: none; }
+`;
+const Gallery = styled.section`
+  container-type: size; display: grid; justify-items: center;
+  grid-template: minmax(0, 1fr) 44px / minmax(0, 1fr); align-items: center;
+  min-width: 0; min-height: 0;
+`;
+const Stack = styled(BaseButton)`
+  width: min(100%, 85cqh, 420px);
+  height: min(calc(100cqh - 44px - 9cqh), 125cqw, 525px);
+  position: relative; isolation: isolate; margin-top: 8cqh;
+  padding: 0; background: transparent; border-radius: 28px;
+  touch-action: pan-y pinch-zoom; user-select: none;
+`;
+const Moment = styled.span`
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+  background: var(--color-secondary-200);
+  box-shadow: 0 8px 20px rgb(27 34 42 / 10%);
+  img { object-fit: cover; pointer-events: none; }
+  &[data-depth="0"] { z-index: 3; }
+  &[data-depth="1"] { z-index: 2; transform: translateY(-7%) scale(.94) rotate(1.7deg); }
+  &[data-depth="2"] { z-index: 1; transform: translateY(-14%) scale(.88) rotate(-2deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 480ms cubic-bezier(.2,.75,.22,1), opacity 380ms ease, z-index 320ms ease;
+    &[data-depth="1"] { opacity: .88; }
+    &[data-depth="2"] { opacity: .74; }
+  }
+`;
+const Caption = styled.span`
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; justify-content: center;
+  text-align: left; padding: 8%; white-space: pre-line; word-break: keep-all;
+  font-size: clamp(16px, 5cqw, 22px); line-height: 1.5;
+  font-family: var(--font-emotional); font-weight: 600;
+  color: var(--color-text);
+  span { font: 400 13px/1.5 var(--font-sans); margin-bottom: 8px; }
+  @container (max-height: 260px) {
+    font-size: 13px; padding: 6%;
+    span { display: none; }
+  }
+  &[data-photo] {
+    justify-content: flex-end; color: white;
+    background: linear-gradient(transparent 38%, rgb(9 13 18 / 48%) 72%, rgb(9 13 18 / 80%));
+    text-shadow: 0 1px 4px rgb(9 13 18 / 45%);
+  }
+`;
+const Dots = styled.div`display: flex; align-items: center;`;
+const Dot = styled(BaseButton)`
+  display: grid; place-items: center; background: transparent;
+  width: 40px; height: 44px; padding: 0;
+  &::before { content: ""; width: 6px; height: 6px; border-radius: 6px; background: var(--color-neutral-600); }
+  &[aria-pressed="true"]::before { width: 18px; background: var(--color-brand-800); }
+`;
 
 const appear = keyframes`
   from { opacity: 0; transform: translateY(8px); }
@@ -187,6 +281,7 @@ const Copy = styled.div`
   }
 `;
 const Visual = styled.div`
+  container-type: size;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
@@ -194,49 +289,12 @@ const Visual = styled.div`
   min-width: 0;
   overflow: hidden;
 `;
-const HarumadiFigure = styled.figure`
-  width: 100%; height: 100%; margin: 0;
-  container-type: size; display: grid;
-  grid-template: minmax(0, 1fr) 44px / minmax(0, 1fr); place-items: center;
-  mask-image: linear-gradient(to right, transparent, black 9%);
-`;
-const HarumadiButton = styled(BaseButton)`
+const GuideBook = styled(BaseButton)`
   ${exampleReadingStyles}
-  position: relative; padding: 0; background: transparent;
-  width: min(80cqw, calc((100cqh - 64px) * 148 / 210), 340px);
-  transform: translateX(6%);
-  touch-action: pan-y pinch-zoom; user-select: none;
-  img { pointer-events: none; }
-  &:focus-visible { outline-offset: 2px; }
-  &::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgb(40 38 30 / 9%), transparent 11%);
-  }
-`;
-const unfold = keyframes`
-  from { transform: perspective(900px) rotateY(-25deg); opacity: 0.45; }
-  to { transform: perspective(900px) rotateY(0); opacity: 1; }
-`;
-const RightPage = styled.span`
-  display: block; overflow: hidden; border-radius: 0 6px 6px 0;
-  box-shadow: 2px 3px 0 #e9e8e3, 4px 14px 24px rgb(40 38 30 / 10%);
-  transform-origin: left center;
-  @media (prefers-reduced-motion: no-preference) { &[data-turn] { animation: ${unfold} 420ms cubic-bezier(.2,.72,.2,1); } }
-`;
-const LeftPage = styled.span`
-  position: absolute; top: 0; right: 100%; width: 100%; height: 100%; background: var(--color-surface);
-  transform: skewY(1.5deg); transform-origin: right center;
-  box-shadow: -2px 10px 20px rgb(40 38 30 / 9%);
-  &::after {
-    content: ""; position: absolute; inset: 0;
-    background: linear-gradient(270deg, rgb(40 38 30 / 14%), transparent 15%);
-  }
+  padding: 0; background: transparent; width: min(80%, 68cqh, 300px);
 `;
 const HiddenLabel = styled.span`
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-`;
-const OtherDay = styled(TextButton)`
-  gap: 3px; min-height: 44px; font-size: 13px; color: var(--color-text-muted);
 `;
 const PhotoExample = styled.div`
   position: relative; width: min(100%, 280px); height: min(100%, 280px);
@@ -267,4 +325,3 @@ const NextButton = styled(PrimaryButton)`
   &:hover { background: var(--color-brand-900); }
 `;
 const SubButton = styled(TextButton)`min-height: 44px; font-size: var(--font-size-100); white-space: normal; line-height: 1.5;`;
-const ExploreButton = styled(SubButton)`color: var(--color-brand-900);`;
