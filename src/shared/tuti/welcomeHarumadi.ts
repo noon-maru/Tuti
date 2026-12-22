@@ -1,7 +1,11 @@
 export const WELCOME_HARUMADI_PAGE_COUNT = 5;
 export const WELCOME_HARUMADI_LAST_PAGE = 4;
 export const WELCOME_HARUMADI_FEATURED_PAGE = 1;
-export const WELCOME_HARUMADI_SOLO_EXCERPT = "빵집에 들렀다가 옆 가게에서\n강아지 간식만 사 왔다.";
+export const WELCOME_STORIES = {
+  walk: "오랜만에 콩이랑 아침 산책",
+  window: "청소기 돌려도 안 깼다",
+  solo: "집 앞에 새로 생긴 빵집 가본 거",
+} as const;
 export type WelcomeHarumadiPage = 0 | 1 | 2 | 3 | 4;
 export type WelcomeHarumadiOrigin = { left: number; top: number; width: number; height: number };
 

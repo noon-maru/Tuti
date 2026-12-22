@@ -12,7 +12,7 @@ import { BackButton, BaseButton, ButtonLink, PrimaryButton, TextButton } from "@
 import { ANDROID_BACK_EVENT } from "@/features/tuti/navigation/androidBack";
 import { exampleReadingStyles, WelcomeHarumadiSample } from "./WelcomeHarumadiSample";
 import { WELCOME_GUIDE, type WelcomeGuideStep } from "@/shared/tuti/welcomeGuide";
-import { WELCOME_HARUMADI_SOLO_EXCERPT, type WelcomeHarumadiOrigin, type WelcomeHarumadiPage } from "@/shared/tuti/welcomeHarumadi";
+import { WELCOME_STORIES, type WelcomeHarumadiOrigin, type WelcomeHarumadiPage } from "@/shared/tuti/welcomeHarumadi";
 import { loginPath } from "@/lib/loginContinuation";
 
 export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onGuideBack, onBookOpen }: {
@@ -63,10 +63,10 @@ export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onG
     </Copy>
     <Visual>
       {guideStep === 1 ? <StoryExample aria-label="사진과 짧은 이야기 예시">
-        <StoryPhoto><Image src="/welcome/cat-at-home-example-v2.webp" alt="창가에서 쉬는 반려묘의 일상 예시" fill sizes="220px" /></StoryPhoto>
-        <p>커튼을 걷어 달라길래<br />나도 같이 밖을 좀 봤다.</p>
+        <StoryPhoto><Image src="/welcome/cat-at-home-example-v3.webp" alt="창가 소파에서 잠든 반려묘의 일상 예시" fill sizes="220px" /></StoryPhoto>
+        <p>{WELCOME_STORIES.window}</p>
       </StoryExample> : guideStep === 0 ? <PhotoExample>
-        <Image src="/welcome/dog-walk-example-v2.webp" alt="반려견과 동네를 산책하는 사진 예시" fill sizes="(max-width: 600px) 70vw, 280px" />
+        <Image src="/welcome/dog-walk-example-v3.webp" alt="반려견과 동네를 산책하는 사진 예시" fill sizes="(max-width: 600px) 70vw, 280px" />
       </PhotoExample> : <GuideBook type="button" aria-label="산책 기록 예시 펼쳐보기" onClick={event => {
         const rect = event.currentTarget.getBoundingClientRect();
         onBookOpen({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }, 1);
@@ -80,41 +80,91 @@ export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onG
 }
 
 const examples = [
-  { page: 1, date: "6월 23일", photo: "/welcome/dog-walk-example-v2.webp", alt: "반려견과 동네 산책길에서", story: "산책한 지 40분.\n아직도 집 앞이다." },
-  { page: 2, date: "6월 25일", photo: "/welcome/cat-at-home-example-v2.webp", alt: "창가에서 쉬는 반려묘", story: "커튼을 걷어 달라길래\n나도 같이 밖을 좀 봤다." },
-  { page: 3, date: "6월 28일", photo: null, alt: "", story: WELCOME_HARUMADI_SOLO_EXCERPT },
+  { page: 1, date: "6월 23일", photo: "/welcome/dog-walk-example-v3.webp", alt: "산책하다 뒤돌아보는 반려견", story: WELCOME_STORIES.walk },
+  { page: 2, date: "6월 25일", photo: "/welcome/cat-at-home-example-v3.webp", alt: "창가 소파에서 잠든 반려묘", story: null },
+  { page: 3, date: "6월 28일", photo: null, alt: "", story: WELCOME_STORIES.solo },
 ] as const;
+
+const tapSlop = 12;
+
+function cardPull(dy: number, limit: number) {
+  const free = Math.min(80, limit);
+  const remaining = limit - free;
+  if (Math.abs(dy) <= free) return dy;
+  if (!remaining) return Math.sign(dy) * limit;
+  return Math.sign(dy) * (free + remaining * Math.tanh((Math.abs(dy) - free) / remaining));
+}
 
 function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: WelcomeHarumadiPage) => void }) {
   const [index, setIndex] = useState(0);
-  const start = useRef<{ x: number; y: number } | null>(null);
+  const start = useRef<{
+    id: number; x: number; y: number; limit: number; vertical: boolean;
+  } | null>(null);
   const swiped = useRef(false);
+  const wheelReadyAt = useRef(0);
   const current = examples[index];
-  function turn(direction: number) {
-    setIndex(value => (value + direction + examples.length) % examples.length);
+  function turn() {
+    setIndex(currentIndex => (currentIndex + 1) % examples.length);
   }
-  return <Gallery aria-label="일상 기록 예시">
+  function endDrag(stack: HTMLButtonElement) {
+    start.current = null;
+    stack.style.removeProperty("--pull");
+    stack.style.removeProperty("--progress");
+    delete stack.dataset.dragging;
+  }
+  return <Gallery aria-label="일상 기록 예시" onWheel={event => {
+    if (start.current || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    if (event.deltaMode === 0 && Math.abs(event.deltaY) < 8) return;
+    const now = performance.now();
+    const newGesture = now >= wheelReadyAt.current;
+    wheelReadyAt.current = now + 140;
+    if (newGesture) turn();
+  }}>
     <Stack type="button" aria-live="polite"
       onKeyDown={event => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();
-        turn(event.key === "ArrowLeft" ? -1 : 1);
+        if (!start.current) turn();
       }}
       onPointerDown={event => {
-        if (!event.isPrimary || event.button !== 0) return;
-        start.current = { x: event.clientX, y: event.clientY };
+        if (!event.isPrimary || event.button !== 0 || start.current) return;
+        start.current = {
+          id: event.pointerId, vertical: false,
+          x: event.clientX, y: event.clientY,
+          limit: event.currentTarget.clientHeight * .5,
+        };
         swiped.current = false;
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
-      onPointerCancel={() => { start.current = null; }}
+      onPointerMove={event => {
+        const stack = event.currentTarget;
+        if (start.current?.id !== event.pointerId) return;
+        const { x, y, limit } = start.current;
+        const dy = event.clientY - y;
+        if (Math.hypot(event.clientX - x, dy) > tapSlop) swiped.current = true;
+        if (!stack.dataset.dragging && (Math.abs(dy) < 4 || Math.abs(dy) <= Math.abs(event.clientX - x))) return;
+        if (Math.abs(dy) <= tapSlop) start.current.vertical = false;
+        else if (Math.abs(dy) > Math.abs(event.clientX - x)) start.current.vertical = true;
+        const pull = cardPull(dy, limit);
+        stack.dataset.dragging = "true";
+        stack.style.setProperty("--pull", pull + "px");
+        stack.style.setProperty("--progress", String(Math.min(1, Math.abs(pull) / (limit * .8))));
+      }}
+      onLostPointerCapture={event => {
+        if (start.current?.id === event.pointerId) endDrag(event.currentTarget);
+      }}
+      onPointerCancel={event => {
+        if (start.current?.id === event.pointerId) endDrag(event.currentTarget);
+      }}
       onPointerUp={event => {
-        if (!event.isPrimary || start.current === null) return;
-        const delta = event.clientX - start.current.x;
+        if (start.current?.id !== event.pointerId) return;
+        const horizontal = event.clientX - start.current.x;
         const vertical = event.clientY - start.current.y;
-        start.current = null;
-        swiped.current = Math.hypot(delta, vertical) > 12;
-        if (Math.abs(delta) < 32 || Math.abs(delta) <= Math.abs(vertical)) return;
-        turn(delta < 0 ? 1 : -1);
+        const distance = Math.abs(vertical);
+        const verticalDrag = start.current.vertical || distance > Math.abs(horizontal);
+        endDrag(event.currentTarget);
+        swiped.current ||= Math.hypot(horizontal, vertical) > tapSlop;
+        if (verticalDrag && distance > tapSlop) turn();
       }}
       onClick={event => {
         if (event.detail && swiped.current) return;
@@ -133,11 +183,6 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
       ))}
       <HiddenLabel>예시 {current.page}쪽 펼쳐보기</HiddenLabel>
     </Stack>
-    <Dots>
-      {examples.map((item, position) => <Dot key={item.page} type="button"
-        aria-label={item.date + " 기록 보기"} aria-pressed={index === position}
-        onClick={() => setIndex(position)} />)}
-    </Dots>
   </Gallery>;
 }
 
@@ -165,29 +210,55 @@ const Intro = styled.h1`
   &:focus { outline: none; }
 `;
 const Gallery = styled.section`
+  margin-block: -7px; padding-block: 7px;
+  overflow: clip;
+  clip-path: inset(0);
+  mask-repeat: no-repeat;
+  mask-image: linear-gradient(transparent, black 10px, black calc(100% - 10px), transparent);
   container-type: size; display: grid; justify-items: center;
-  grid-template: minmax(0, 1fr) 44px / minmax(0, 1fr); align-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: center;
+  > * { grid-area: 1 / 1; width: min(100%, 85cqh, 420px); margin-top: 8cqh; }
   min-width: 0; min-height: 0;
 `;
 const Stack = styled(BaseButton)`
-  width: min(100%, 85cqh, 420px);
-  height: min(calc(100cqh - 44px - 9cqh), 125cqw, 525px);
-  position: relative; isolation: isolate; margin-top: 8cqh;
+  height: min(90cqh, 125cqw, 525px);
+  position: relative; isolation: isolate;
   padding: 0; background: transparent; border-radius: 28px;
-  touch-action: pan-y pinch-zoom; user-select: none;
+  touch-action: pinch-zoom; user-select: none;
+  cursor: grab;
+  &[data-dragging] {
+    cursor: grabbing;
+    [data-depth="0"] {
+      transition: none;
+      transform: translateY(var(--pull));
+      @media (prefers-reduced-motion: reduce) {
+        transform: translateY(clamp(-6px, var(--pull), 6px));
+      }
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-dragging] [data-depth="1"] {
+      transition: none;
+      --rest: calc(1 - var(--progress));
+    }
+  }
 `;
 const Moment = styled.span`
   position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
   background: var(--color-secondary-200);
   box-shadow: 0 8px 20px rgb(27 34 42 / 10%);
   img { object-fit: cover; pointer-events: none; }
-  &[data-depth="0"] { z-index: 3; }
-  &[data-depth="1"] { z-index: 2; transform: translateY(-7%) scale(.94) rotate(1.7deg); }
-  &[data-depth="2"] { z-index: 1; transform: translateY(-14%) scale(.88) rotate(-2deg); }
+  &[data-depth="0"] { z-index: 4; }
+  &[data-depth="1"] { z-index: 2; --offset: -7%; --shrink: .06; --tilt: 1.7deg; --fade: .12; }
+  &[data-depth="2"] { z-index: 1; --offset: -14%; --shrink: .12; --tilt: -2deg; --fade: .26; }
+  &:not([data-depth="0"]) {
+    --rest: 1;
+    transform: translateY(calc(var(--offset) * var(--rest)))
+      scale(calc(1 - var(--shrink) * var(--rest))) rotate(calc(var(--tilt) * var(--rest)));
+  }
   @media (prefers-reduced-motion: no-preference) {
-    transition: transform 480ms cubic-bezier(.2,.75,.22,1), opacity 380ms ease, z-index 320ms ease;
-    &[data-depth="1"] { opacity: .88; }
-    &[data-depth="2"] { opacity: .74; }
+    transition: transform 480ms cubic-bezier(.2,.75,.22,1), opacity 380ms ease;
+    &:not([data-depth="0"]) { opacity: calc(1 - var(--fade) * var(--rest)); }
   }
 `;
 const Caption = styled.span`
@@ -207,13 +278,6 @@ const Caption = styled.span`
     background: linear-gradient(transparent 38%, rgb(9 13 18 / 48%) 72%, rgb(9 13 18 / 80%));
     text-shadow: 0 1px 4px rgb(9 13 18 / 45%);
   }
-`;
-const Dots = styled.div`display: flex; align-items: center;`;
-const Dot = styled(BaseButton)`
-  display: grid; place-items: center; background: transparent;
-  width: 40px; height: 44px; padding: 0;
-  &::before { content: ""; width: 6px; height: 6px; border-radius: 6px; background: var(--color-neutral-600); }
-  &[aria-pressed="true"]::before { width: 18px; background: var(--color-brand-800); }
 `;
 
 const appear = keyframes`

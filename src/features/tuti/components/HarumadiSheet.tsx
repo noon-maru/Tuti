@@ -10,7 +10,7 @@ import { HARUMADI_READING_TYPE as reading } from "@/shared/harumadi/readingTypog
 import { HARUMADI_READING_LAYOUT as readingLayout } from "@/shared/harumadi/readingTypography";
 import { readerMetaLabel } from "@/shared/harumadi/readerText";
 import { getHarumadiPaperPalette, type HarumadiPaperColor } from "@/shared/harumadi/colors";
-import { WELCOME_HARUMADI_SOLO_EXCERPT } from "@/shared/tuti/welcomeHarumadi";
+import { WELCOME_STORIES } from "@/shared/tuti/welcomeHarumadi";
 
 /** 인쇄 예시의 지면 기하는 공유하되 실제 읽기의 글자·배치는 화면용 규칙을 쓴다. */
 export function HarumadiPageSheet({ page, coverStyle, paperColor = "white", number, compactCover = false, preview = false }: { page: HarumadiReaderPage; coverStyle: HarumadiPdfCoverStyle; paperColor?: HarumadiPaperColor; number: number; compactCover?: boolean; preview?: boolean }) {
@@ -47,11 +47,7 @@ export function HarumadiPageSheet({ page, coverStyle, paperColor = "white", numb
   </TextFrame><Folio number={number} /></TextPaper></Sheet>;
 }
 
-const sample = {
-  title: "네가 고른 산책길",
-  content: "산책한 지 40분.\n아직도 집 앞이다.",
-  photo: "/welcome/dog-walk-example-v2.webp",
-};
+const walkPhoto = "/welcome/dog-walk-example-v3.webp";
 const coverPalette = getHarumadiPdfCoverPalette("green-image");
 
 /** 실제 PDF의 A5 레이아웃 수치를 공유하는 HTML 예시. */
@@ -59,7 +55,7 @@ export function WelcomeHarumadiSample({ page, priority = false }: { page: "cover
   if (page === "photo") return <Sheet data-harumadi-pdf-sample="photo">
     <PhotoOnlyPaper $cover={false}>
       <PhotoHeader date="2026.06.25" place="우리 집 창가" />
-      <PhotoOnlyBody><PhotoOnly><Image src="/welcome/cat-at-home-example-v2.webp" alt="창가에서 쉬는 반려묘를 사진만으로 담은 마디 예시" fill sizes="(max-width: 600px) 80vw, 400px" priority={priority} /></PhotoOnly></PhotoOnlyBody>
+      <PhotoOnlyBody><PhotoOnly><Image src="/welcome/cat-at-home-example-v3.webp" alt="창가 소파에서 잠든 반려묘를 사진만으로 담은 마디 예시" fill sizes="(max-width: 600px) 80vw, 400px" priority={priority} /></PhotoOnly></PhotoOnlyBody>
       <Folio number={2} />
     </PhotoOnlyPaper>
   </Sheet>;
@@ -67,8 +63,7 @@ export function WelcomeHarumadiSample({ page, priority = false }: { page: "cover
     <TextPaper $cover={false}>
       <TextFrame>
         <TextMeta>2026-06-28 · 퇴근길</TextMeta>
-        <TextTitle>오늘은 나를 위한 한 바퀴</TextTitle>
-        <TextBody>{`바로 집에 가기 아쉬워\n혼자 동네를 조금 걸었다.\n\n${WELCOME_HARUMADI_SOLO_EXCERPT}`}</TextBody>
+        <TextBody>{WELCOME_STORIES.solo}</TextBody>
       </TextFrame>
       <Folio number={3} />
     </TextPaper>
@@ -76,12 +71,12 @@ export function WelcomeHarumadiSample({ page, priority = false }: { page: "cover
   return <Sheet data-harumadi-pdf-sample={page}>
     {page === "cover" ? <CoverPaper $cover>
       <CoverHeader><span>2026.06.23<br />- 2026.06.28</span><span>함께 살아가는 날들</span></CoverHeader>
-      <CoverBody><CoverPhoto><Image src={sample.photo} alt="반려견과 산책한 오후의 예시 사진" fill sizes="200px" priority={priority} /></CoverPhoto></CoverBody>
+      <CoverBody><CoverPhoto><Image src={walkPhoto} alt="반려견과 산책한 오후의 예시 사진" fill sizes="200px" priority={priority} /></CoverPhoto></CoverBody>
       <CoverMark>Tuti</CoverMark>
     </CoverPaper> : <PhotoPaper $cover={false}>
       <PhotoHeader date="2026.06.23" place="동네 산책길" />
-      <Photo $preview><Image src={sample.photo} alt="반려견과 산책한 오후의 예시 사진" fill sizes="(max-width: 600px) 60vw, 320px" priority={priority} /></Photo>
-      <Story data-example-story><Title>{sample.title}</Title><Body>{sample.content}</Body></Story>
+      <Photo $preview><Image src={walkPhoto} alt="반려견과 산책한 오후의 예시 사진" fill sizes="(max-width: 600px) 60vw, 320px" priority={priority} /></Photo>
+      <Story data-example-story><Body>{WELCOME_STORIES.walk}</Body></Story>
       <Folio number={1} />
     </PhotoPaper>}
   </Sheet>;

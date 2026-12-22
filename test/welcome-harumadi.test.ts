@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { parseWelcomeHarumadiPage, welcomeHarumadiPath, welcomeHarumadiTurn, welcomeHarumadiNeighbor, WELCOME_HARUMADI_LAST_PAGE, WELCOME_HARUMADI_PAGE_COUNT } from "../src/shared/tuti/welcomeHarumadi";
+import { WELCOME_STORIES, parseWelcomeHarumadiPage, welcomeHarumadiPath, welcomeHarumadiTurn, welcomeHarumadiNeighbor, WELCOME_HARUMADI_LAST_PAGE, WELCOME_HARUMADI_PAGE_COUNT } from "../src/shared/tuti/welcomeHarumadi";
 import { getWelcomeHarumadiOrigin, setWelcomeHarumadiOrigin, takeWelcomeHarumadiOrigin } from "../src/lib/welcomeHarumadiNavigation";
 
 test("2.0 예시는 반려견 외출·반려묘 실내·나 자신의 하루를 함께 보여준다", () => {
   const source = readFileSync("src/features/tuti/components/HarumadiSheet.tsx", "utf8");
-  assert.match(source, /네가 고른 산책길/);
+  assert.match(source, /<Body>\{WELCOME_STORIES.walk\}/);
   assert.match(source, /우리 집 창가/);
-  assert.match(source, /오늘은 나를 위한 한 바퀴/);
-  for (const asset of ["dog-walk-example-v2", "cat-at-home-example-v2"]) {
+  assert.match(source, /<TextBody>\{WELCOME_STORIES.solo\}/);
+  for (const line of Object.values(WELCOME_STORIES)) assert.doesNotMatch(line, /\n/);
+  for (const asset of ["dog-walk-example-v3", "cat-at-home-example-v3"]) {
     assert.ok(readFileSync(`public/welcome/${asset}.webp`).length > 0);
     assert.match(source, new RegExp(asset));
   }
