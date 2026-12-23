@@ -48,7 +48,7 @@
 | 성능·과거 측정값 | [추천 성능](./recommendation-performance.md) · [시작·약관 확인](./startup-performance.md) |
 | AI 역할과 제한 | [LLM 개인화 원칙](./llm-personalization.md) |
 | PNG·웹 공유와 권리 대응 | [기록 공유](./journal-sharing.md) · [공개 운영](./journal-publication-operations.md) |
-| 글꼴·애니메이션 | [PDF 폰트](./pdf-fonts.md) · [모션](./cross-platform-motion.md) |
+| 글꼴·애니메이션 | [PDF 폰트](./pdf-fonts.md) · [모션 디자인 원칙·리뷰 체크리스트·플랫폼 구현](./cross-platform-motion.md) |
 | 확인·결과 안내 | [공통 모달·토스트](./ui-feedback.md) |
 | 사용자 화면 공통 규칙 | [글자·여백·버튼·책 UI 경계](./ui-design-system.md) |
 | 브랜드 기준·공식 에셋 | [브랜드 정의서](./brand-definition.md) · [에셋 README](../assets/README.md) |
