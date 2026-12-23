@@ -96,6 +96,7 @@ test("확대에는 같은 두 속지만 사용하며 표지나 펼침을 다시 
   assert.match(source, /\$hidePreview=\{opening\?\.mode === "pages"/);
   assert.match(source, /visibility: hidden/);
   const flow = readFileSync("src/features/tuti/flows/HarumadiFlow.tsx", "utf8");
+  const readerLayout = readFileSync("src/features/tuti/components/HarumadiReaderLayout.tsx", "utf8");
   assert.match(flow, /\$openingSpread=\{opening && openingOrigin\?\.appearance === "spread"\}/);
-  assert.match(flow, /\$openingSpread \? "transparent"/);
+  assert.match(readerLayout, /\$openingSpread \? "transparent"/);
 });

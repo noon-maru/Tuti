@@ -4,13 +4,14 @@ import { readFileSync } from "node:fs";
 
 test("PDF 저장은 한 줄 헤더·짧은 안내로 정리하고 다른 모드의 헤더는 유지한다", () => {
   const source = readFileSync("src/features/tuti/flows/HarumadiFlow.tsx", "utf8");
+  const readerLayout = readFileSync("src/features/tuti/components/HarumadiReaderLayout.tsx", "utf8");
   const header = source.match(/<Header\b[^\n]*\$pdf=\{mode === "pdf"\}[\s\S]*?<\/Header>/)?.[0] ?? "";
   assert.match(header, /mode === "pdf" && <PdfHeading>PDF로 저장하기/);
   assert.match(header, /<BackButton onClick=\{back\} disabled=\{busy\}/);
   assert.match(source, /<PdfNote>Tuti에 보관한 PDF는 하루마디를 수정해도 바뀌지 않아요/);
   assert.doesNotMatch(source, /<h1>PDF로 저장하기<\/h1>|지금 담긴 마디로 PDF를 만들어/);
-  assert.match(source, /\$pdf && `justify-content: flex-start; gap: 4px;/);
-  assert.match(source, /\$pdf && `padding-top: 12px/);
+  assert.match(readerLayout, /\$pdf && `justify-content: flex-start; gap: 4px;/);
+  assert.match(readerLayout, /\$pdf && `padding-top: 12px/);
   assert.match(source, /PDF 파일 저장하기/);
   assert.match(source, /mode === "pdf" && \(!pdf\?\.approvalToken/);
   assert.match(source, /sensitivePolicy && \(!sensitivePolicy.enabled \|\| confirmed\)/);

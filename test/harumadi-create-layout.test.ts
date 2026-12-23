@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const flow = readFileSync("src/features/tuti/flows/HarumadiFlow.tsx", "utf8");
+const readerLayout = readFileSync("src/features/tuti/components/HarumadiReaderLayout.tsx", "utf8");
 
 test("기존 하루마디 꾸미기는 준비·오류·편집 상태에 공통 헤더 여백을 쓰고 읽기·생성은 별도로 유지한다", () => {
   assert.match(flow, /const editingAppearance = initialMode === "settings"/);
   assert.equal(flow.match(/<Header \$reading=\{!editingAppearance\} \$standard=\{editingAppearance\}/g)?.length, 2);
   assert.match(flow, /<Header \$reading=\{mode === "pages"\} \$standard=\{mode === "together" \|\| mode === "pdf" \|\| \(mode === "settings" && Boolean\(harumadi\)\)\}[^>]*\$creating=\{!harumadi && mode === "settings"\}/);
-  assert.match(flow, /\$standard && `padding-top: var\(--screen-padding-top\);`/);
+  assert.match(readerLayout, /\$standard && `padding-top: var\(--screen-padding-top\);`/);
 });
 
 test("새 하루마디는 넉넉한 세로 배치를 기본으로 하고 낮은 화면에서만 병렬로 압축한다", () => {
@@ -29,7 +30,7 @@ test("새 하루마디는 넉넉한 세로 배치를 기본으로 하고 낮은 
 test("작은 화면에서도 입력·표지 선택·확인·만들기 버튼을 숨기지 않고 예외적인 넘침만 스크롤한다", () => {
   assert.match(flow, /<Footer \$creating=\{!harumadi && mode === "settings"\}>/);
   assert.match(flow, /const Footer = styled.footer[\s\S]*?flex: none/);
-  assert.match(flow, /const Body = styled\.div[\s\S]*?overflow-y: auto/);
+  assert.match(readerLayout, /const Body = styled\.div[\s\S]*?overflow-y: auto/);
   assert.match(flow, /const TitleInput = styled.input`\$\{inputControlStyles\}/);
   const globals = readFileSync("src/app/GlobalStyles.tsx", "utf8");
   assert.match(globals, /--ui-input-size: max\(1rem, var\(--font-size-200\)\)/);

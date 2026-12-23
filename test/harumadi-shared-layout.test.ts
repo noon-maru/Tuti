@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readerMetaLabel } from "@/shared/harumadi/readerText";
 import { HARUMADI_PDF_LAYOUT as layout, harumadiPdfCssLength } from "@/shared/harumadi/pdfLayout";
 
 test("PDF와 예시는 A5 기준 크기·사진 지면·짧은 글 지면·쪽번호 수치를 공유한다", () => {
@@ -30,7 +31,8 @@ test("pt 변환은 화면 너비에 비례하며 근삿값을 사용하지 않�
   const sample = readFileSync("src/features/tuti/components/HarumadiSheet.tsx", "utf8");
   assert.doesNotMatch(sample, /top: 36%|59\.59cqw|15\.73cqw|17\.16cqw|object-fit: contain/);
   assert.match(sample, /textAnchor="end" fontFamily="Helvetica, Arial, sans-serif"/);
-  assert.match(sample, /2026-06-28 · 퇴근길/);
+  assert.match(sample, /readerMetaLabel\(page.date, page.place\)/);
+  assert.equal(readerMetaLabel("2026-06-28", "퇴근길"), "2026-06-28 · 퇴근길");
   assert.match(sample, /font-family: var\(--font-sans\)/);
   assert.match(readFileSync("src/app/fonts.ts", "utf8"), /Pretendard-SemiBold\.woff2",\s*weight: "600"/);
 });
