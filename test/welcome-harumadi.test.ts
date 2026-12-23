@@ -49,7 +49,11 @@ test("엔트리는 짧은 소개·예시·첫 마디 행동에 집중하고 이�
   assert.doesNotMatch(actions, /onGuideOpen/);
   assert.match(actions, /onClick=\{onRecord\}>시작하기/);
   assert.doesNotMatch(actions, /onExplore|다른 날도 보기|<p>|<WelcomeHarumadiSample/);
-  assert.doesNotMatch(source, /마디는 어떻게 남기나요|infinite/);
+  assert.doesNotMatch(source, /마디는 어떻게 남기나요/);
+  assert.match(source, /active && <BookHint data-book-hint/);
+  assert.match(source, /delay: stackReady \+ 200/);
+  assert.match(source, /prefers-reduced-motion: no-preference\) \{\s*svg:last-child \{ animation: \$\{chevronNudge\} 860ms ease-in-out infinite;/);
+  assert.equal(source.match(/infinite/g)?.length, 1);
   assert.match(source, /prefers-reduced-motion: reduce/);
 });
 
