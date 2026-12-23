@@ -1,6 +1,7 @@
 import { preferencesStorage } from "./storage/preferencesStorage";
 import type { StateStorage } from "zustand/middleware";
 import type { TutiJournalEntry } from "@/shared/api/journal";
+import { MADI_STORY_LIMIT } from "@/shared/tuti/madiStory";
 
 export function madiEditDraftSource(entry: TutiJournalEntry, petIds = entry.pets?.map(pet => pet.id) ?? []) {
   return JSON.stringify([entry.title, entry.content, entry.visitedAt, entry.placeId, entry.placeName, Boolean(entry.image), entry.version ?? null, [...petIds].sort()]);
@@ -34,7 +35,8 @@ export function newMadiDraftContext(destination?: { id: string; shared?: boolean
 export function isMadiDraft(value: unknown): value is MadiDraft {
   if (!value || typeof value !== "object") return false;
   const draft = value as MadiDraft;
-  return (draft.petIds === undefined || Array.isArray(draft.petIds) && draft.petIds.length <= 20 && draft.petIds.every(id => typeof id === "string" && validId(id))) && typeof draft.title === "string" && draft.title.length <= 80 && typeof draft.content === "string" && draft.content.length <= 4000 &&
+  // Reclassifying a long first line can temporarily exceed the body limit.
+  return (draft.petIds === undefined || Array.isArray(draft.petIds) && draft.petIds.length <= 20 && draft.petIds.every(id => typeof id === "string" && validId(id))) && typeof draft.title === "string" && draft.title.length <= 80 && typeof draft.content === "string" && draft.content.length + (draft.title ? draft.title.length + 1 : 0) <= MADI_STORY_LIMIT &&
     typeof draft.place === "string" && draft.place.length <= 120 && typeof draft.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(draft.date) &&
     (draft.placeId === null || (typeof draft.placeId === "string" && draft.placeId.length <= 128)) && typeof draft.originalImage === "boolean" &&
     (draft.image === null || (typeof draft.image === "string" && draft.image.length <= LIMIT && /^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(draft.image))) &&

@@ -46,8 +46,7 @@ test("첫 마디 완료의 뒤로가기는 입력한 이전 단계로 돌아가�
     } };
   let renamed = "";
   const screen = madiCreateHarness(props);
-  screen.change("마디 제목 (선택)", "그대로 남겨둘 제목");
-  screen.change("기억하고 싶은 이야기", "다시 고칠 첫 이야기"); screen.click("첫 마디 남기기"); await flush();
+  screen.change("기억하고 싶은 이야기", "그대로 남겨둘 제목\n다시 고칠 첫 이야기"); screen.click("첫 마디 남기기"); await flush();
   const placement = () => findMadiControl(screen.render(), p => Object.hasOwn(p, "data-first-madi-placement"));
   assert.equal(placement()?.["data-placement-motion"], "assemble", "첫 저장 결과에 담긴 책이 있을 때만 지면을 움직인다");
   assert.equal(findMadiControl(screen.render(), p => Object.hasOwn(p, "data-placement-binding")), undefined, "하단 안내가 먼저 나오고 책은 아직 보이지 않는다");
@@ -59,10 +58,11 @@ test("첫 마디 완료의 뒤로가기는 입력한 이전 단계로 돌아가�
   props.firstMadi = false; // The account's list now contains the newly saved entry.
   screen.click("이전으로");
   screen.advanceTime();
-  assert.equal(screen.control("기억하고 싶은 이야기").value, "다시 고칠 첫 이야기");
-  assert.equal(screen.control("마디 제목 (선택)").value, "그대로 남겨둘 제목");
+  assert.equal(screen.control("기억하고 싶은 이야기").value, "그대로 남겨둘 제목\n다시 고칠 첫 이야기");
   assert.equal(collected, 0); assert.equal(created, 1);
-  screen.change("기억하고 싶은 이야기", "수정한 첫 이야기"); screen.click("변경사항 저장"); await flush();
+  screen.change("기억하고 싶은 이야기", "그대로 남겨둘 제목\n수정한 첫 이야기"); screen.click("변경사항 저장"); await flush();
+  assert.equal(edits[0].input.title, "그대로 남겨둘 제목");
+  assert.equal(edits[0].input.content, "수정한 첫 이야기");
   assert.equal(edits[0].id, entry.id); assert.equal(edits[0].input.expectedVersion, entry.version);
   assert.equal(edits[0].input.petIds?.length, 0);
   assert.equal(updated, 1); assert.equal(savedEvents, 1, "수정은 생성 후속 동작을 재실행하지 않는다");

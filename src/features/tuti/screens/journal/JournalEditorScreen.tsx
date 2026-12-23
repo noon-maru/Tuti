@@ -2,7 +2,8 @@
 import { screenTitleStyles, inputControlStyles, nativeDateInputStyles } from "@/shared/ui/typography";
 import { MadiLoadNotice } from "@/features/tuti/components/MadiLoadNotice";
 import { MadiFieldLabel } from "@/features/tuti/components/MadiFieldLabel";
-import { MADI_FIELD_COPY } from "@/shared/tuti/madiFields";
+import { MadiStoryInput } from "@/features/tuti/components/MadiStoryInput";
+import { joinMadiStory, parseMadiStory } from "@/shared/tuti/madiStory";
 import { ImagePlus } from "lucide-react";
 
 import styled from "@emotion/styled";
@@ -34,7 +35,7 @@ import { journalImageMaxWidth } from "@/styles/tokens";
 import { useMadiDraft } from "@/features/tuti/hooks/useMadiDraft";
 import { AppLoadingScreen } from "@/features/tuti/components/LoadingIndicator";
 import { ANDROID_BACK_EVENT } from "@/features/tuti/navigation/androidBack";
-import { FIRST_JOURNAL_TITLE_LIMIT, FIRST_JOURNAL_CONTENT_LIMIT, getMadiFieldErrors, type MadiFieldErrors } from "@/shared/api/firstJournal";
+import { getMadiFieldErrors, type MadiFieldErrors } from "@/shared/api/firstJournal";
 import { MadiFieldFeedback } from "@/features/tuti/components/MadiFieldFeedback";
 import { PetProfiles } from "@/features/tuti/components/PetProfiles";
 import { madiEditDraftSource } from "@/lib/madiDraft";
@@ -99,10 +100,10 @@ export function JournalEditorScreen({
   const [visitDate, setVisitDate] = useState(() =>
     toDateInputValue(entry?.visitedAt ?? new Date()),
   );
-  const [title, setTitle] = useState(entry?.title ?? "");
+  const [story, setStory] = useState({ title: entry?.title ?? "", content: entry?.content ?? "" });
+  const { title, content: body } = story;
   // 편집 시작 버전을 고정해 백그라운드 갱신이 충돌 검사를 무력화하지 않게 한다.
   const [editVersion] = useState(entry?.version);
-  const [body, setBody] = useState(entry?.content ?? "");
   const [petSelection, setPetIds] = useState<string[] | undefined>(undefined);
   const petIds = petSelection ?? entry?.pets?.map(pet => pet.id) ?? (entry ? undefined : []);
   const [petsOpen, setPetsOpen] = useState(false);
@@ -129,6 +130,7 @@ export function JournalEditorScreen({
   const privateStorageAvailable = !!sensitivePolicy && canStoreSensitiveJournal(sensitivePolicy);
   // 기존에 제목·장소만 남긴 마디도 수정할 수 있게 허용 조건은 보존한다.
   const fieldErrors = getMadiFieldErrors({ title, content: body, image: imageUrl, date: visitDate, place: placeName }, toDateInputValue(new Date()), true);
+  const storyError = fieldErrors.title ?? fieldErrors.content;
   const canSubmit = Object.keys(fieldErrors).length === 0;
   const originalImage = imageUrl === (entry?.image ?? null);
   const draftSource = entry ? madiEditDraftSource(entry) : "new";
@@ -136,7 +138,7 @@ export function JournalEditorScreen({
     privateOnly: sensitiveContent !== false || Boolean(entry && entry.sensitiveContent !== false),
     value: { title, content: body, date: visitDate, place: placeName, placeId, image: originalImage ? null : imageUrl, originalImage, petIds },
     restore: draft => {
-      setTitle(draft.title); setBody(draft.content); setVisitDate(draft.date); setPlaceName(draft.place); setPlaceId(draft.placeId);
+      setStory({ title: draft.title, content: draft.content }); setVisitDate(draft.date); setPlaceName(draft.place); setPlaceId(draft.placeId);
       setImageUrl(draft.originalImage ? entry?.image ?? null : draft.image);
       setPetIds(draft.petIds ?? entry?.pets?.map(pet => pet.id));
       hasEditedVisitDateRef.current = true; hasEditedPlaceRef.current = true;
@@ -294,8 +296,7 @@ export function JournalEditorScreen({
   const clearEditor = () => {
     imageSelectionIdRef.current += 1;
     hasEditedPlaceRef.current = false;
-    setTitle("");
-    setBody("");
+    setStory({ title: "", content: "" });
     setImageUrl(null);
     setPlaceId(null);
     setPlaceName("");
@@ -394,18 +395,12 @@ export function JournalEditorScreen({
           <TextButton type="button" disabled={isSubmitting} onClick={removePhoto}>사진 빼기</TextButton></PhotoActions>}
 
         <EditorCopy>
-          <EditorField><MadiFieldLabel>제목 <small>선택</small></MadiFieldLabel>
-          <TitleInput aria-label="마디 제목 (선택)" placeholder={MADI_FIELD_COPY.titlePlaceholder}
-            maxLength={FIRST_JOURNAL_TITLE_LIMIT} value={title} onChange={(event) => setTitle(event.target.value)}
-            onBlur={() => touch("title")} aria-invalid={Boolean(touched.title && fieldErrors.title)} aria-describedby={fieldErrors.title ? "edit-title-feedback" : undefined} />
-            <MadiFieldFeedback id="edit-title-feedback" message={fieldErrors.title} touched={touched.title} />
-          </EditorField>
-          <EditorField><MadiFieldLabel>기억하고 싶은 이야기 <small>선택</small></MadiFieldLabel>
-          <BodyInput aria-label="기억하고 싶은 이야기" placeholder={MADI_FIELD_COPY.storyPlaceholder}
-            maxLength={FIRST_JOURNAL_CONTENT_LIMIT} value={body} onChange={(event) => setBody(event.target.value)}
-            onBlur={() => touch("content")} aria-invalid={Boolean(touched.content && fieldErrors.content)} aria-describedby={fieldErrors.content ? "edit-content-feedback" : undefined} />
-            <MadiFieldFeedback id="edit-content-feedback" message={fieldErrors.content} touched={touched.content} />
-          </EditorField>
+          <MadiStoryInput aria-label="기억하고 싶은 이야기" titleText={title} value={joinMadiStory(story)}
+            data-madi-source={title ? undefined : "content"}
+            onChange={event => setStory(parseMadiStory(event.target.value, entry))}
+            onBlur={() => touch("content")} aria-invalid={Boolean(touched.content && storyError)}
+            aria-describedby={storyError ? "edit-content-feedback" : undefined} />
+          <MadiFieldFeedback id="edit-content-feedback" message={storyError} touched={touched.content} />
         </EditorCopy>
         <EditorField><MadiFieldLabel>날짜</MadiFieldLabel>
           <VisitDateInput type="date" aria-label="마디 날짜" max={toDateInputValue(new Date())} value={visitDate}
@@ -706,17 +701,6 @@ const EditorCopy = styled.div`
 `;
 const EditorField = styled.label`display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 10px;`;
 const PlaceField = styled.div`display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 10px;`;
-
-const TitleInput = styled.input`
-  ${inputControlStyles}
-`;
-
-const BodyInput = styled.textarea`
-  ${inputControlStyles}
-  min-height: 160px;
-  flex: 1;
-  resize: none;
-`;
 
 const SubmitButton = styled(PrimaryButton)`
   width: 100%;

@@ -27,7 +27,7 @@ test("마디의 작성·수정·상세·공개·공유·관리자 화면에서 �
     "src/server/journal/service.ts", "src/server/journal/publication.ts",
   ]) assert.doesNotMatch(readFileSync(path, "utf8"), /(?:entry|input)\.(crowd|theme|difficulty)\b|(?:crowd|theme|difficulty): true/);
   const writer = readFileSync("src/features/tuti/screens/journal/MadiCreateScreen.tsx", "utf8");
-  assert.match(writer, /마디 제목 \(선택\)/);
+  assert.match(writer, /parseMadiStory/);
   assert.match(writer, /title=\{saved \? saved.title : title.trim\(\)\}/);
-  assert.match(writer, /setTitle\(""\)/);
+  assert.match(writer, /setStory\(\{ title: "", content: "" \}\)/);
 });

@@ -20,6 +20,12 @@ function fixture() {
     setItem: (key, data) => { values.set(key, data); }, removeItem: key => { values.delete(key); } }, () => clock);
   return { storage, values, advance: () => { clock += 8 * 86400_000; } };
 }
+test("제목 줄을 합칠 때 본문 저장 한도를 넘더라도 통합 입력창의 초안은 사라지지 않는다", async () => {
+  const { storage } = fixture();
+  const merged = { ...value, title: "", content: "제목" + "글".repeat(4000) };
+  await storage.save("owner", "new", "new", merged, storage.ticket("owner"));
+  assert.deepEqual(await storage.load("owner", "new", "new"), merged);
+});
 test("초안은 계정·작성 대상별로 복원하고 원본이 바뀌거나 7일이 지나면 적용하지 않는다", async () => {
   const { storage, advance } = fixture();
   await storage.save("owner", "new", "new", value, storage.ticket("owner"));

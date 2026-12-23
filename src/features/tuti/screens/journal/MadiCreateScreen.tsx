@@ -1,7 +1,9 @@
 "use client";
 import { screenTitleStyles, sectionHeadingStyles, bodyCopyStyles, captionStyles, inputControlStyles, nativeDateInputStyles } from "@/shared/ui/typography";
 import { MadiFieldLabel } from "@/features/tuti/components/MadiFieldLabel";
-import { MADI_COMPOSE_COPY, MADI_FIELD_COPY } from "@/shared/tuti/madiFields";
+import { MADI_COMPOSE_COPY } from "@/shared/tuti/madiFields";
+import { MadiStoryInput } from "@/features/tuti/components/MadiStoryInput";
+import { joinMadiStory, parseMadiStory } from "@/shared/tuti/madiStory";
 
 import styled from "@emotion/styled";
 import Image from "next/image";
@@ -14,7 +16,7 @@ import { readImageMetadata } from "@/features/tuti/lib/readImageMetadata";
 import { prepareMadiPhoto } from "@/features/tuti/lib/prepareMadiPhoto";
 import { ANDROID_BACK_EVENT } from "@/features/tuti/navigation/androidBack";
 import { getKoreanDateKey } from "@/lib/date/koreanDate";
-import { FIRST_JOURNAL_CONTENT_LIMIT, FIRST_JOURNAL_TITLE_LIMIT, getMadiFieldErrors, prepareFirstJournalDraft, type MadiFieldErrors } from "@/shared/api/firstJournal";
+import { getMadiFieldErrors, prepareFirstJournalDraft, type MadiFieldErrors } from "@/shared/api/firstJournal";
 import type { JournalEntryInput, TutiJournalEntry } from "@/shared/api/journal";
 import { MadiHarumadiSelection } from "./MadiHarumadiSelection";
 import { useMadiDraft } from "@/features/tuti/hooks/useMadiDraft";
@@ -69,8 +71,8 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
   const [image, setImage] = useState<string | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [cropSource, setCropSource] = useState<string | null>(null);
-  const [content, setContent] = useState("");
-  const [title, setTitle] = useState("");
+  const [story, setStory] = useState({ title: "", content: "" });
+  const { title, content } = story;
   const [date, setDate] = useState(getKoreanDateKey);
   const [place, setPlace] = useState(initialPlace?.name ?? "");
   const [placeId, setPlaceId] = useState<string | null>(initialPlace?.id ?? null);
@@ -115,13 +117,14 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
   const today = getKoreanDateKey();
   const draft = prepareFirstJournalDraft({ image, title, content, date, place }, today);
   const fieldErrors = getMadiFieldErrors({ image, title, content, date, place }, today);
+  const storyError = fieldErrors.title ?? fieldErrors.content;
   const originalSavedImage = Boolean(editingSaved && image === editingPhoto);
   const draftContext = editingSaved ? { scope: editingSaved.id, source: madiEditDraftSource(editingSaved, editingPetIds) }
     : newMadiDraftContext(inHarumadi ? draftDestination ?? destination : null, initialPlace?.id);
   const localDraft = useMadiDraft({ ownerId: draftOwnerId, ...draftContext, enabled: !preview && !saved && (!inHarumadi || Boolean(draftDestination ?? destination)),
     value: { image: originalSavedImage ? null : image, title, content, date, place, placeId, petIds, originalImage: originalSavedImage, stage },
     restore: value => {
-      setImage(value.originalImage && editingSaved ? editingPhoto : value.image); setTitle(value.title); setContent(value.content); setDate(value.date); setPlace(value.place); setStage(value.stage ?? "write");
+      setImage(value.originalImage && editingSaved ? editingPhoto : value.image); setStory({ title: value.title, content: value.content }); setDate(value.date); setPlace(value.place); setStage(value.stage ?? "write");
       setPlaceId(value.placeId);
       setPetIds(value.petIds ?? []);
       setStoryOpen(Boolean(value.title || value.content)); setPlaceOpen(Boolean(value.place));
@@ -301,7 +304,7 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
     onStartAnother?.();
     setContinued(true);
     selection.current += 1;
-    setSaved(null); setImage(null); setTitle(""); setContent(""); setDate(getKoreanDateKey()); setPlace(""); setError("");
+    setSaved(null); setImage(null); setStory({ title: "", content: "" }); setDate(getKoreanDateKey()); setPlace(""); setError("");
     setPlaceId(null);
     setStoryOpen(false); setPlaceOpen(false);
     setTouched({});
@@ -367,12 +370,12 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
         <PhotoActions><TextButton type="button" onClick={() => photoInput.current?.click()}>{image ? "사진 바꾸기" : "사진 추가하기"}</TextButton>{image && <><TextButton type="button" onClick={() => setCropSource(image)}>사진 맞추기</TextButton><TextButton type="button" onClick={removePhoto}>사진 빼기</TextButton></>}</PhotoActions>
         {image && <OptionalAction type="button" aria-expanded={storyOpen} aria-controls="madi-story-fields" onClick={() => setStoryOpen(value => !value)}><PenLine size={16} aria-hidden="true" />{storyOpen ? "이야기 접기" : title || content ? "이야기 수정하기" : "이야기 덧붙이기"}<small>선택</small></OptionalAction>}
         <StoryFields id="madi-story-fields" hidden={Boolean(image && !storyOpen)}>
-        <label><MadiFieldLabel>제목 <small>선택</small></MadiFieldLabel><input data-madi-source="title" aria-label="마디 제목 (선택)" placeholder={MADI_FIELD_COPY.titlePlaceholder} maxLength={FIRST_JOURNAL_TITLE_LIMIT} value={title} onChange={event => setTitle(event.target.value)}
-          onBlur={() => touch("title")} aria-invalid={Boolean(touched.title && fieldErrors.title)} aria-describedby={fieldErrors.title ? "madi-title-feedback" : undefined} />
-          <MadiFieldFeedback id="madi-title-feedback" message={fieldErrors.title} touched={touched.title} /></label>
-        <label><MadiFieldLabel>기억하고 싶은 이야기 <small>{image ? "선택" : "필수"}</small></MadiFieldLabel><textarea data-madi-source="content" aria-label="기억하고 싶은 이야기" placeholder={MADI_FIELD_COPY.storyPlaceholder} maxLength={FIRST_JOURNAL_CONTENT_LIMIT} value={content} onChange={(event) => setContent(event.target.value)}
-          aria-required={!image} onBlur={() => touch("content")} aria-invalid={Boolean(touched.content && fieldErrors.content)} aria-describedby={fieldErrors.content ? "madi-content-feedback" : undefined} />
-          <MadiFieldFeedback id="madi-content-feedback" message={fieldErrors.content} touched={touched.content} /></label>
+        <MadiStoryInput aria-label="기억하고 싶은 이야기" titleText={title} value={joinMadiStory(story)}
+            data-madi-source={title ? undefined : "content"} aria-required={!image}
+            onChange={event => setStory(parseMadiStory(event.target.value))}
+            onBlur={() => touch("content")} aria-invalid={Boolean(touched.content && storyError)}
+            aria-describedby={storyError ? "madi-content-feedback" : undefined} />
+          <MadiFieldFeedback id="madi-content-feedback" message={storyError} touched={touched.content} />
         </StoryFields>
         <DateField $compact={Boolean(image)}><MadiFieldLabel>날짜</MadiFieldLabel><input data-madi-source="date" aria-label="마디 날짜" type="date" max={today} value={date} onChange={(event) => { dateEdited.current = true; setDate(event.target.value); }}
           aria-required="true" onBlur={() => touch("date")} aria-invalid={Boolean(touched.date && fieldErrors.date)} aria-describedby={fieldErrors.date ? "madi-date-feedback" : undefined} />
@@ -487,9 +490,8 @@ const Fields = styled.fieldset<{ $photo?: boolean }>`
   margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-inline-size: 0; gap: 20px;
   label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 8px; font-size: var(--ui-body-size); font-weight: 500; }
   small { ${captionStyles} display: inline; }
-  input, textarea { ${inputControlStyles} }
+  input { ${inputControlStyles} }
   input[type="date"] { ${nativeDateInputStyles} }
-  textarea { min-height: 130px; resize: vertical; }
   ${({ $photo }) => $photo && `gap: 12px;`}
 `;
 const PetSummary = styled.summary`

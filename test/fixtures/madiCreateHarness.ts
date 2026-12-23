@@ -5,6 +5,7 @@ import * as React from "react";
 import styled from "@emotion/styled";
 import * as jsx from "react/jsx-runtime";
 import * as fields from "../../src/shared/api/firstJournal";
+import * as story from "@/shared/tuti/madiStory";
 import * as copy from "../../src/shared/tuti/madiFields";
 import * as dates from "../../src/lib/date/koreanDate";
 import { madiEditDraftSource, newMadiDraftContext } from "../../src/lib/madiDraft";
@@ -53,6 +54,7 @@ export function madiCreateHarness(props: ComponentProps<typeof MadiCreateScreen>
     "@/shared/ui/typography": Object.fromEntries(["screenTitleStyles", "sectionHeadingStyles", "bodyCopyStyles", "captionStyles", "inputControlStyles", "nativeDateInputStyles"].map(key => [key, ""])),
     "@/features/tuti/components/MadiFieldLabel": { MadiFieldLabel: tag },
     "@/shared/tuti/madiFields": copy,
+    "@/shared/tuti/madiStory": story, "@/features/tuti/components/MadiStoryInput": { MadiStoryInput: "textarea" },
     "@/features/tuti/components/ScreenFrame": { ScreenFrame: tag },
     "@/features/tuti/components/buttons": { BackButton: "button", Button: "button", PrimaryButton: "button", TextButton: "button" },
     "@/features/tuti/components/ImageCropDialog": { ImageCropDialog: tag },

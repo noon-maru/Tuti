@@ -51,15 +51,13 @@ test("사진의 선택 입력을 접어도 이야기·제목은 보존하고 사
   await choose(screen);
   screen.click("이야기 덧붙이기선택");
   assert.equal(screen.control("이야기 접기선택")["aria-expanded"], true);
-  screen.change("마디 제목 (선택)", "오래 남길 제목");
-  screen.change("기억하고 싶은 이야기", "접어도 남길 이야기");
+  screen.change("기억하고 싶은 이야기", "오래 남길 제목\n접어도 남길 이야기");
   screen.click("이야기 접기선택");
-  assert.equal(screen.control("기억하고 싶은 이야기").value, "접어도 남길 이야기");
+  assert.equal(screen.control("기억하고 싶은 이야기").value, "오래 남길 제목\n접어도 남길 이야기");
   assert.equal(findMadiControl(screen.render(), p => p.id === "madi-story-fields")?.hidden, true);
   screen.click("사진 빼기");
   assert.equal(findMadiControl(screen.render(), p => p.id === "madi-story-fields")?.hidden, false);
-  assert.equal(screen.control("마디 제목 (선택)").value, "오래 남길 제목");
-  assert.equal(screen.control("기억하고 싶은 이야기").value, "접어도 남길 이야기");
+  assert.equal(screen.control("기억하고 싶은 이야기").value, "오래 남길 제목\n접어도 남길 이야기");
 });
 test("늦은 촬영일은 직접 고친 날짜·저장 시작 이후의 날짜를 변경하지 않는다", async () => {
   let metadata!: (value: { captureDate: string }) => void;

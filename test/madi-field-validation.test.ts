@@ -45,10 +45,10 @@ test("처음의 빈 필드는 중립 안내로 표시하고 접근성 설명과 
   for (const name of ["MadiCreateScreen", "JournalEditorScreen"]) {
     const source = readFileSync(`src/features/tuti/screens/journal/${name}.tsx`, "utf8");
     assert.match(source, /getMadiFieldErrors/);
-    assert.match(source, /aria-invalid=\{Boolean\(touched.content && fieldErrors.content\)\}/);
-    assert.match(source, /aria-describedby=\{fieldErrors.content/);
-    assert.match(source, /maxLength=\{FIRST_JOURNAL_TITLE_LIMIT\}/);
-    assert.match(source, /maxLength=\{FIRST_JOURNAL_CONTENT_LIMIT\}/);
+    assert.match(source, /aria-invalid=\{Boolean\(touched.content && storyError\)\}/);
+    assert.match(source, /aria-describedby=\{storyError/);
+    assert.match(source, /fieldErrors.title \?\? fieldErrors.content/);
+    assert.match(source, /<MadiStoryInput/);
   }
   const editor = readFileSync("src/features/tuti/screens/journal/JournalEditorScreen.tsx", "utf8");
   assert.match(editor, /onClick=\{retryPolicy\}>보호 설정 다시 확인하기/);

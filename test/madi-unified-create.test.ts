@@ -65,19 +65,19 @@ test("글 시작은 사진 선택과 같은 버튼으로 노출하고 사진 권
 test("화면 제목과 입력은 공통 규칙을 사용하고 마디 지면 미리보기 크기는 따로 유지한다", () => {
   const screen = readFileSync("src/features/tuti/screens/journal/MadiCreateScreen.tsx", "utf8");
   assert.match(screen, /const HeaderTitle = styled.span[^`]*`\$\{screenTitleStyles\}/);
-  assert.match(screen, /input, textarea \{ \$\{inputControlStyles\} \}/);
+  assert.match(screen, /input \{ \$\{inputControlStyles\} \}/);
   assert.match(screen, /destination\.title\}에 남길 마디` : "하루마디에 남길 마디" : madiLabel/);
   assert.doesNotMatch(screen, /data-madi-title-field/);
   assert.match(screen, /const PageTitle = styled.h2`[^`]*font-size: 15px; font-weight: 600; line-height: 1\.6/);
   assert.match(screen, /\{title && <PageTitle\b[^>]*>\{title\}<\/PageTitle>\}/);
-  assert.match(screen, /aria-label="마디 제목 \(선택\)"[^>]*maxLength=\{FIRST_JOURNAL_TITLE_LIMIT\}/);
+  assert.match(screen, /<MadiStoryInput aria-label="기억하고 싶은 이야기"/);
 });
 
 test("iOS 날짜 입력의 기본 최소 폭이 작성 그리드를 밀어내지 않으며 날짜 선택은 유지한다", () => {
   const screen = readFileSync("src/features/tuti/screens/journal/MadiCreateScreen.tsx", "utf8");
   const fields = screen.slice(screen.indexOf("const Fields ="), screen.indexOf("const Page ="));
   assert.equal(fields.match(/grid-template-columns: minmax\(0, 1fr\)/g)?.length, 2, "필드와 라벨 모두 기본 최소 폭을 해제한다");
-  assert.match(fields, /input, textarea \{ \$\{inputControlStyles\} \}/);
+  assert.match(fields, /input \{ \$\{inputControlStyles\} \}/);
   const shared = readFileSync("src/shared/ui/typography.ts", "utf8");
   assert.match(shared, /box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%/);
   assert.match(fields, /input\[type="date"\] \{ \$\{nativeDateInputStyles\} \}/);
@@ -93,7 +93,7 @@ test("iOS 날짜 입력의 기본 최소 폭이 작성 그리드를 밀어내지
 test("작성 입력창의 포커스 강조는 너비와 스크롤 여백을 바꾸지 않고 테두리 안에 표시한다", () => {
   const screen = readFileSync("src/features/tuti/screens/journal/MadiCreateScreen.tsx", "utf8");
   const fields = screen.slice(screen.indexOf("const Fields ="), screen.indexOf("const Page ="));
-  assert.match(fields, /input, textarea \{ \$\{inputControlStyles\} \}/);
+  assert.match(fields, /input \{ \$\{inputControlStyles\} \}/);
   const shared = readFileSync("src/shared/ui/typography.ts", "utf8");
   assert.match(shared, /&:focus-visible \{ outline: 2px solid var\(--color-brand-700\); outline-offset: -2px; \}/);
   assert.match(shared, /box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%/);
