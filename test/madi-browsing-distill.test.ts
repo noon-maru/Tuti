@@ -9,7 +9,7 @@ import { harumadiContent } from "./fixtures/harumadiContent";
 import { filterJournalEntries } from "../src/shared/tuti/journalSearch";
 import { journalCardPreview } from "../src/shared/tuti/journalCard";
 import { unfiledMadi } from "../src/shared/tuti/unfiledMadi";
-import * as tokens from "../src/styles/tokens";
+import { visibleCards } from "../src/features/tuti/components/MadiCardStack";
 
 test("헤더는 뒤로가기·제목을 왼쪽에 묶고 검색·추가의 조작 크기를 유지한다", () => {
   const source = readFileSync("src/features/tuti/screens/journal/JournalScreen.tsx", "utf8");
@@ -32,7 +32,7 @@ function fixture() {
     addEventListener(name: string, fn: (event: Event) => void) { listeners.set(name, fn); }, removeEventListener(name: string) { listeners.delete(name); } };
   const deps: Record<string, unknown> = {
     "@/shared/ui/typography": { screenTitleStyles: "" }, "@emotion/styled": styled, "@emotion/react": { css }, "lucide-react": { ChevronDown: "svg", Plus: "svg", Search: "svg", X: "svg" },
-    "@/styles/tokens": tokens,
+    "@/features/tuti/components/MadiCardStack": { MadiCardStack: "stack" },
     "@/features/tuti/hooks/useSession": { useSession: () => ({ userId: "owner" }) },
     "@/features/tuti/hooks/useHarumadiLibrary": { useHarumadiLibrary: () => ({ isSuccess: true, isFetching: false, data: { pages: [{ harumadis: [{ ...content.harumadi, entryIds: [entries[0].id] }] }] } }) },
     "@/features/tuti/hooks/useTutiJournalEntries": { useTutiJournalEntries: () => ({ entries, isPending: false, isError: false }) },
@@ -82,7 +82,7 @@ test("필터와 보기 선택을 펼침 메뉴로 모으되 선택한 필터와 
   };
   choose("아직 담지 않은 마디");
   assert.ok(f.find(p => p["aria-label"] === "아직 담지 않은 마디 필터 해제"));
-  assert.equal(f.find(p => p.role === "region").tabIndex, 0);
+  assert.equal(f.find(p => p.label === "남겨둔 마디").count, 7);
   choose("목록으로 보기"); assert.equal(f.view(), "list");
   assert.equal((f.find(p => p.label === "마디 목록").entries as unknown[]).length, 7);
   choose("전체 마디");
@@ -91,22 +91,24 @@ test("필터와 보기 선택을 펼침 메뉴로 모으되 선택한 필터와 
 });
 test("하단 상시 조작 없이도 휠·스와이프·방향키와 상세 열기를 유지한다", () => {
   const f = fixture();
-  const region = f.find(p => p.role === "region");
-  (region.onWheel as (event: unknown) => void)({ deltaX: 0, deltaY: 80, preventDefault() {} });
+  const stack = clientFlowHarness("src/features/tuti/components/MadiCardStack.tsx", "MadiCardStack", { "@emotion/styled": styled }, { performance });
+  const render = () => stack.render(f.find(p => p.label === "남겨둔 마디"));
+  const find = (key: string) => findMadiControl(render(), p => !!p[key])![key] as (e: unknown) => void;
+  const target = { closest: () => ({ setPointerCapture() {} }) };
+  const currentTarget = { contains: () => true, clientHeight: 350, style: { removeProperty() {} }, dataset: {} };
+  const pointer = { target, currentTarget, isPrimary: true, button: 0, pointerId: 1, clientX: 50, clientY: 100 };
+  find("onWheel")({ ...pointer, deltaX: 0, deltaY: 80 });
   assert.equal(f.active(), "entry-1");
-  const start = f.find(p => p.role === "region");
-  (start.onPointerDown as (event: unknown) => void)({ isPrimary: true, clientY: 100 });
-  (start.onPointerUp as (event: unknown) => void)({ clientY: 150 });
+  find("onPointerDown")(pointer);
+  find("onPointerUp")({ ...pointer, clientY: 115 });
   assert.equal(f.active(), "entry-2");
-  const key = f.find(p => p.role === "region").onKeyDown as (event: unknown) => void;
-  key({ key: "ArrowUp", currentTarget: { contains: () => true }, preventDefault() {} });
-  assert.equal(f.active(), "entry-1");
-  const card = f.find(p => p["aria-pressed"] === true);
+  find("onKeyDown")({ key: "ArrowUp", currentTarget, preventDefault() {} });
+  assert.equal(f.active(), "entry-3");
+  const card = findMadiControl(render(), p => p["aria-pressed"] === true)!;
   (card.onClick as (event: unknown) => void)({ currentTarget: {} });
-  assert.equal(f.opened(), "entry-1");
+  assert.equal(f.opened(), "entry-3");
+  stack.dispose();
   const source = readFileSync("src/features/tuti/screens/journal/JournalScreen.tsx", "utf8");
-  assert.match(source, /MAX_VISIBLE_MEMORY_CARDS = 7/);
-  assert.match(source, /MEMORY_CARD_GAP_MIN = 40/); assert.match(source, /MEMORY_CARD_GAP_MAX = 60/);
   assert.doesNotMatch(source, /StackNavigation|FilterBar|PhotoCaption/);
   assert.match(source, /:focus-within/); assert.match(source, /!entry.image && <TextCardContent>/);
   assert.match(source, /preview.place && <TextCardPlace>/);
@@ -125,4 +127,17 @@ test("검색 결과가 없을 때 한 번의 전체 보기로 검색과 필터�
   const items = f.find(p => p.label === "마디 필터와 보기 방식").items as { label: string; selected: boolean }[];
   assert.equal(items.find(item => item.label === "전체 마디")?.selected, true);
   f.dispose();
+});
+
+test("카드 스택은 양끝에서 순환하고 기록이 적어도 같은 카드를 중복 표시하지 않는다", () => {
+  for (const count of [1, 2, 3, 4, 5, 6, 7, 1000]) {
+    for (const index of [0, count - 1]) {
+      const cards = visibleCards(index, count);
+      assert.equal(cards.length, Math.min(count, 7));
+      assert.equal(new Set(cards.map(card => card.position)).size, cards.length);
+      assert.equal(cards.find(card => card.depth === 0)?.position, index);
+      if (count > 1) assert.equal(cards.find(card => card.depth === 1)?.position, (index + 1) % count);
+      if (count > 2) assert.equal(cards.find(card => card.depth === -1)?.position, (index + count - 1) % count);
+    }
+  }
 });

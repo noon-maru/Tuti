@@ -17,6 +17,6 @@ test("나의 마디는 위 스와이프 이탈 없이 셰브론으로 돌아가�
   const screen = readFileSync("src/features/tuti/screens/journal/JournalScreen.tsx", "utf8");
   assert.doesNotMatch(screen, /useVerticalSwipeBack|useBrowserHistoryExit|swipeBack|gestureProps|enterFromHistory/);
   assert.match(screen, /<BackButton type="button" aria-label="이전 화면으로" onClick=\{onBack\}/);
-  assert.match(screen, /onPointerMove=\{updateStackDrag\}/);
-  assert.match(screen, /onWheel=\{scrollStack\}/);
+  assert.match(screen, /<MadiCardStack label="남겨둔 마디"/);
+  assert.match(screen, /onMove=\{moveStack\}/);
 });

@@ -27,15 +27,7 @@ import { useTutiJournalEntries } from "@/features/tuti/hooks/useTutiJournalEntri
 import { useJournalShareActions } from "@/features/tuti/hooks/useJournalShareActions";
 import { useTutiStore } from "@/store/tuti";
 import { journalCardPreview } from "@/shared/tuti/journalCard";
-import {
-  fluidByViewportHeight,
-  journalImageMaxWidth,
-} from "@/styles/tokens";
-
-const MAX_VISIBLE_MEMORY_CARDS = 7;
-const MEMORY_CARD_RADIUS = Math.floor(MAX_VISIBLE_MEMORY_CARDS / 2);
-const MEMORY_CARD_GAP_MIN = 40;
-const MEMORY_CARD_GAP_MAX = 60;
+import { MadiCardStack } from "@/features/tuti/components/MadiCardStack";
 
 export function JournalScreen({
   onBack,
@@ -60,7 +52,6 @@ export function JournalScreen({
     sourceElement: HTMLElement,
   ) => void;
 }) {
-  const [stackDragY, setStackDragY] = useState(0);
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchId = useId();
@@ -81,11 +72,7 @@ export function JournalScreen({
   const ownerId = useSession()?.userId;
   const library = useHarumadiLibrary(ownerId);
   const [shareEntryId, setShareEntryId] = useState<string | null>(null);
-  const stackPointerStart = useRef<number | null>(null);
   const selectedCardRef = useRef<HTMLButtonElement>(null);
-  const stackRef = useRef<HTMLDivElement>(null);
-  const wheelLocked = useRef(false);
-  const suppressCardClick = useRef(false);
   const {
     entries: allEntries,
     isPending,
@@ -157,72 +144,6 @@ export function JournalScreen({
       (selectedEntryIndex + direction + entries.length) % entries.length;
 
     setActiveJournalEntry(entries[nextIndex].id);
-    if (typeof document !== "undefined" && stackRef.current?.contains(document.activeElement)) {
-      window.requestAnimationFrame(() => stackRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true }));
-    }
-  };
-
-  const scrollStack = (event: React.WheelEvent<HTMLDivElement>) => {
-    const horizontalIntent =
-      Math.abs(event.deltaX) >= Math.abs(event.deltaY);
-
-    if (horizontalIntent) return;
-
-    event.preventDefault();
-
-    if (wheelLocked.current || Math.abs(event.deltaY) < 8) return;
-
-    wheelLocked.current = true;
-    moveStack(event.deltaY > 0 ? 1 : -1);
-    window.setTimeout(() => {
-      wheelLocked.current = false;
-    }, 180);
-  };
-
-  const startStackDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!event.isPrimary) return;
-
-    stackPointerStart.current = event.clientY;
-    suppressCardClick.current = false;
-  };
-
-  const updateStackDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (stackPointerStart.current === null) return;
-
-    const distance = event.clientY - stackPointerStart.current;
-    setStackDragY(Math.max(-72, Math.min(distance, 72)));
-
-    if (Math.abs(distance) > 8) {
-      suppressCardClick.current = true;
-
-      if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }
-    }
-  };
-
-  const finishStackDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (stackPointerStart.current === null) return;
-
-    const distance = event.clientY - stackPointerStart.current;
-
-    if (Math.abs(distance) >= 28) {
-      moveStack(distance > 0 ? 1 : -1);
-      suppressCardClick.current = true;
-    }
-
-    stackPointerStart.current = null;
-    setStackDragY(0);
-
-    window.setTimeout(() => {
-      suppressCardClick.current = false;
-    }, 0);
-  };
-
-  const cancelStackDrag = () => {
-    stackPointerStart.current = null;
-    setStackDragY(0);
-    suppressCardClick.current = false;
   };
 
   return (
@@ -230,10 +151,10 @@ export function JournalScreen({
       <ListHeader>
         <BackButton type="button" aria-label="이전 화면으로" onClick={onBack} />
         <h1>{allEntries.length > 0 ? <ViewMenu label="마디 필터와 보기 방식" triggerContent={<>나의 마디<ChevronDown size={14} aria-hidden="true" /></>} items={[
-          { label: "전체 마디", group: "보여줄 마디", kind: "radio", selected: !onlyUnfiled, disabled: !onChangeFilter, onSelect: () => { cancelStackDrag(); onChangeFilter?.(false); } },
-          { label: "아직 담지 않은 마디", group: "보여줄 마디", kind: "radio", selected: onlyUnfiled, disabled: !onChangeFilter || (!onlyUnfiled && unfiled === null), onSelect: () => { cancelStackDrag(); onChangeFilter?.(true); } },
-          { label: "카드로 보기", group: "보기 방식", kind: "radio", selected: view === "cards", disabled: !onChangeView, onSelect: () => { cancelStackDrag(); onChangeView?.("cards"); } },
-          { label: "목록으로 보기", group: "보기 방식", kind: "radio", selected: view === "list", disabled: !onChangeView, onSelect: () => { cancelStackDrag(); onChangeView?.("list"); } },
+          { label: "전체 마디", group: "보여줄 마디", kind: "radio", selected: !onlyUnfiled, disabled: !onChangeFilter, onSelect: () => { onChangeFilter?.(false); } },
+          { label: "아직 담지 않은 마디", group: "보여줄 마디", kind: "radio", selected: onlyUnfiled, disabled: !onChangeFilter || (!onlyUnfiled && unfiled === null), onSelect: () => { onChangeFilter?.(true); } },
+          { label: "카드로 보기", group: "보기 방식", kind: "radio", selected: view === "cards", disabled: !onChangeView, onSelect: () => { onChangeView?.("cards"); } },
+          { label: "목록으로 보기", group: "보기 방식", kind: "radio", selected: view === "list", disabled: !onChangeView, onSelect: () => { onChangeView?.("list"); } },
         ]} /> : "나의 마디"}</h1>
         <HeaderTools>
         {allEntries.length > 0 && <IconButton ref={searchToggle} type="button" aria-label={searchOpen ? "마디 검색 닫기" : "마디 검색 열기"} aria-expanded={searchOpen} aria-controls={searchId}
@@ -259,75 +180,31 @@ export function JournalScreen({
 
       {allEntries.length > 0 && onlyUnfiled && unfiled === null ? <EmptyState>{library.isError ? <><p>담긴 하루마디를 확인하지 못했어요.</p><TextButton onClick={() => void library.refetch()}>다시 확인하기</TextButton></> : <LoadingIndicator label="담긴 하루마디를 확인하고 있어요." />}</EmptyState> : entries.length > 0 && (search.trim() || view === "list") ? <MadiSearchResults entries={entries} selectedId={selectedEntryId} selectedRef={selectedCardRef} label={search.trim() ? "마디 검색 결과" : "마디 목록"}
         onCollect={setCollectEntryId} onOpen={(entry, target) => { setActiveJournalEntry(entry.id); onOpenEntry?.(entry.id, entry.image, target); }} /> : entries.length > 0 ? (
-        <MemoryStack
-          ref={stackRef}
-          role="region"
-          tabIndex={0}
-          aria-label="남겨둔 마디"
-          onKeyDown={event => {
-            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !event.currentTarget.contains(event.target as Node)) return;
-            if (event.key !== "ArrowUp" && event.key !== "ArrowDown" && event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-            event.preventDefault();
-            moveStack(event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1);
-          }}
-          onWheel={scrollStack}
-          onPointerDown={startStackDrag}
-          onPointerMove={updateStackDrag}
-          onPointerUp={finishStackDrag}
-          onPointerCancel={cancelStackDrag}
-        >
-          {entries.map((entry, index) => {
+        <MadiCardStack label="남겨둔 마디" key={onlyUnfiled ? "unfiled" : "all"} count={entries.length} index={selectedEntryIndex}
+          itemKey={index => entries[index].id} onMove={moveStack}>
+          {(index, active) => {
+            const entry = entries[index];
             const preview = journalCardPreview(entry);
-            const relativePosition = getCircularOffset(
-              index,
-              selectedEntryIndex,
-              entries.length,
-            );
-
-            if (Math.abs(relativePosition) > MEMORY_CARD_RADIUS) return null;
-
             return (
-              <MemoryCardLayer
-                key={entry.id}
-                $relativePosition={relativePosition}
-                $dragY={stackDragY}
-                $active={index === selectedEntryIndex}
-                $rotation={[0.4, -1.2, 1.6, -1.8, 1][index % 5] ?? 0}
-              >
+              <>
                 <MemoryCard
-                  ref={
-                    index === selectedEntryIndex
-                      ? selectedCardRef
-                      : undefined
-                  }
+                  ref={active ? selectedCardRef : undefined}
                   type="button"
                   $image={entry.image ?? undefined}
-                  $active={index === selectedEntryIndex}
+                  $active={active}
                   $tone={[0, 1, 2, 1, 0][index % 5] ?? 0}
                   aria-label={
                     (!entry.image ? preview.heading || preview.excerpt : entry.title) ||
                     `${formatJournalDate(entry.visitedAt)} 마디`
                   }
-                  aria-pressed={index === selectedEntryIndex}
-                  tabIndex={index === selectedEntryIndex ? 0 : -1}
+                  aria-pressed={active}
+                  tabIndex={active ? 0 : -1}
                   data-journal-transition-entry-id={entry.id}
                   data-journal-transition-image={entry.image ?? undefined}
                   data-journal-transition-surface="journal"
-                  onClick={(event) => {
-                    if (!suppressCardClick.current) {
-                      if (index === selectedEntryIndex) {
-                        onOpenEntry?.(
-                          entry.id,
-                          entry.image,
-                          event.currentTarget,
-                        );
-                      } else {
-                        setActiveJournalEntry(entry.id);
-                      }
-                    }
-                  }}
+                  onClick={event => onOpenEntry?.(entry.id, entry.image, event.currentTarget)}
                 >
-                  {index === selectedEntryIndex && (
+                  {active && (
                     <CardHeader $textOnly={!entry.image}>
                       <strong>{formatJournalDate(entry.visitedAt)}</strong>
                     </CardHeader>
@@ -339,7 +216,7 @@ export function JournalScreen({
                   </TextCardContent>}
                 </MemoryCard>
 
-                {index === selectedEntryIndex && (
+                {active && (
                   <CardMenuPosition>
                     <ContextMenu
                       label={`${entry.title || preview.heading || "남겨둔 이야기"} 마디 메뉴`}
@@ -378,10 +255,10 @@ export function JournalScreen({
                     />
                   </CardMenuPosition>
                 )}
-              </MemoryCardLayer>
+              </>
             );
-          })}
-        </MemoryStack>
+          }}
+        </MadiCardStack>
       ) : allEntries.length > 0 ? (
         <EmptyState>
           <p role="status">{onlyUnfiled && !search.trim() ? "모든 마디를 하루마디에 담았어요." : "검색한 마디가 없어요."}</p>
@@ -439,36 +316,6 @@ function formatJournalDate(value: string) {
   if (Number.isNaN(date.getTime())) return value;
 
   return `${date.getMonth() + 1}/${date.getDate()}`;
-}
-
-function getCircularOffset(index: number, activeIndex: number, length: number) {
-  if (length <= 1) return 0;
-
-  let offset = index - activeIndex;
-  const half = Math.floor(length / 2);
-
-  if (offset > half) offset -= length;
-  if (offset < -half) offset += length;
-
-  return offset;
-}
-
-function getMemoryCardOffset(relativePosition: number) {
-  if (relativePosition === 0) return "0px";
-
-  const distance = Math.abs(relativePosition);
-
-  if (relativePosition < 0) {
-    return fluidByViewportHeight(
-      MEMORY_CARD_GAP_MIN * distance,
-      MEMORY_CARD_GAP_MAX * distance,
-    );
-  }
-
-  return fluidByViewportHeight(
-    -MEMORY_CARD_GAP_MIN * distance,
-    -MEMORY_CARD_GAP_MAX * distance,
-  );
 }
 
 const Frame = styled(ScreenFrame)`
@@ -534,48 +381,6 @@ const EmptyState = styled.div`
   p {
     color: var(--color-text);
     font-size: var(--font-size-200);
-  }
-`;
-
-const MemoryStack = styled.div`
-  position: relative;
-  min-height: 0;
-  flex: 1;
-  width: 100%;
-  &:focus-visible { outline: 2px solid var(--color-brand-700); outline-offset: -2px; border-radius: 12px; }
-`;
-
-const MemoryCardLayer = styled.div<{
-  $relativePosition: number;
-  $dragY: number;
-  $active: boolean;
-  $rotation: number;
-}>`
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(100%, ${journalImageMaxWidth}px);
-  aspect-ratio: 4 / 3;
-  opacity: ${({ $relativePosition }) =>
-    1 - Math.min(Math.abs($relativePosition) * 0.1, 0.32)};
-  transform: translate(-50%, -50%)
-    translateY(
-      ${({ $relativePosition, $dragY }) =>
-        `calc(${getMemoryCardOffset($relativePosition)} + ${$dragY * 0.28}px)`}
-    )
-    scale(
-      ${({ $relativePosition }) =>
-        1 - Math.min(Math.abs($relativePosition) * 0.025, 0.08)}
-    )
-    rotate(${({ $active, $rotation }) => ($active ? 0 : $rotation)}deg);
-  z-index: ${({ $relativePosition }) => 20 - Math.abs($relativePosition)};
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms ease;
-  touch-action: none;
-  will-change: transform;
-
-  @container app-viewport (min-width: 600px) and (min-height: 700px) {
-    width: min(78%, 480px);
   }
 `;
 

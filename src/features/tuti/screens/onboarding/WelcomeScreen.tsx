@@ -4,6 +4,7 @@ import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 import Image from "next/image";
 import Link from "next/link";
+import { MadiCardStack } from "@/features/tuti/components/MadiCardStack";
 import { TutiWordmark } from "@/features/tuti/components/TutiWordmark";
 import { palette } from "@/styles/tokens";
 import { useEffect, useRef, useState } from "react";
@@ -79,145 +80,39 @@ export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onG
   </Frame>;
 }
 
-const tapSlop = 12;
-const mouseReleaseSlop = 6;
-
-function cardPull(dy: number, limit: number) {
-  const free = Math.min(80, limit);
-  const remaining = limit - free;
-  if (Math.abs(dy) <= free) return dy;
-  if (!remaining) return Math.sign(dy) * limit;
-  return Math.sign(dy) * (free + remaining * Math.tanh((Math.abs(dy) - free) / remaining));
-}
-
 function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: WelcomeHarumadiPage) => void }) {
   const [index, setIndex] = useState(0);
-  const start = useRef<{
-    id: number; x: number; y: number; limit: number; vertical: boolean;
-    mousePeak: number;
-  } | null>(null);
-  const swiped = useRef(false);
-  const tapDirection = useRef<1 | -1 | null>(null);
-  const wheelReadyAt = useRef(0);
-  const current = examples[index];
-  function turn(direction: 1 | -1) {
-    setIndex(currentIndex => (currentIndex + direction + examples.length) % examples.length);
-  }
-  function endDrag(stack: HTMLButtonElement) {
-    start.current = null;
-    stack.style.removeProperty("--pull");
-    stack.style.removeProperty("--progress");
-    delete stack.dataset.dragging;
-  }
-  return <Gallery aria-label="일상 기록 예시" onWheel={event => {
-    if (start.current || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-    if (event.deltaMode === 0 && Math.abs(event.deltaY) < 8) return;
-    const now = performance.now();
-    const newGesture = now >= wheelReadyAt.current;
-    wheelReadyAt.current = now + 140;
-    if (newGesture) turn(event.deltaY > 0 ? 1 : -1);
-  }}>
-    <Stack type="button" aria-live="polite"
-      onKeyDown={event => {
-        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-        event.preventDefault();
-        if (!start.current) turn(event.key === "ArrowUp" ? 1 : -1);
-      }}
-      onPointerDown={event => {
-        if (!event.isPrimary || event.button !== 0 || start.current) return;
-        start.current = {
-          id: event.pointerId, vertical: false, mousePeak: 0,
-          x: event.clientX, y: event.clientY,
-          limit: event.currentTarget.clientHeight * .5,
-        };
-        swiped.current = false;
-        // Pointer capture retargets the click to the stack, so remember the exposed card now.
-        const depth = Number((event.target as Element).closest("[data-depth]")?.getAttribute("data-depth"));
-        tapDirection.current = depth > 0 ? (depth <= examples.length / 2 ? 1 : -1) : null;
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={event => {
-        const stack = event.currentTarget;
-        if (start.current?.id !== event.pointerId) return;
-        const { x, y, limit } = start.current;
-        const dy = event.clientY - y;
-        if (event.pointerType === "mouse") {
-          // A quick flick can peak between two rendered frames.
-          const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
-          for (const point of [...samples, event.nativeEvent]) {
-            const offset = point.clientY - y;
-            if (Math.abs(offset) <= mouseReleaseSlop || offset * start.current.mousePeak < 0) {
-              start.current.mousePeak = 0;
-            }
-            if (Math.abs(offset) > tapSlop && Math.abs(offset) > Math.abs(point.clientX - x)) {
-              swiped.current = true;
-              if (Math.abs(offset) > Math.abs(start.current.mousePeak)) start.current.mousePeak = offset;
-            }
-          }
-        }
-        if (Math.hypot(event.clientX - x, dy) > tapSlop) swiped.current = true;
-        if (!stack.dataset.dragging && (Math.abs(dy) < 4 || Math.abs(dy) <= Math.abs(event.clientX - x))) return;
-        if (Math.abs(dy) <= tapSlop) start.current.vertical = false;
-        else if (Math.abs(dy) > Math.abs(event.clientX - x)) start.current.vertical = true;
-        const pull = cardPull(dy, limit);
-        stack.dataset.dragging = dy > 0 ? "next" : "previous";
-        stack.style.setProperty("--pull", pull + "px");
-        stack.style.setProperty("--progress", String(Math.min(1, Math.abs(pull) / (limit * .8))));
-      }}
-      onLostPointerCapture={event => {
-        if (start.current?.id === event.pointerId) endDrag(event.currentTarget);
-      }}
-      onPointerCancel={event => {
-        if (start.current?.id === event.pointerId) endDrag(event.currentTarget);
-      }}
-      onPointerUp={event => {
-        if (start.current?.id !== event.pointerId) return;
-        const horizontal = event.clientX - start.current.x;
-        const vertical = event.clientY - start.current.y;
-        const distance = Math.abs(vertical);
-        const verticalDrag = start.current.vertical || distance > Math.abs(horizontal);
-        const peak = start.current.mousePeak;
-        const mouseFlick = event.pointerType === "mouse" && peak * vertical > 0
-          && distance > mouseReleaseSlop && distance >= Math.abs(peak) / 2;
-        endDrag(event.currentTarget);
-        swiped.current ||= Math.hypot(horizontal, vertical) > tapSlop;
-        if (mouseFlick || (verticalDrag && distance > tapSlop)) turn(vertical > 0 ? 1 : -1);
-      }}
-      onClick={event => {
-        if (event.detail && swiped.current) return;
-        if (event.detail && tapDirection.current) {
-          turn(tapDirection.current);
-          return;
-        }
-        const card = event.currentTarget.querySelector<HTMLElement>('[data-depth="0"]');
-        const rect = card?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
-        const date = card?.querySelector<HTMLElement>("[data-card-date]");
-        const story = card?.querySelector<HTMLElement>("[data-card-story]");
+  return <MadiCardStack label="일상 기록 예시" count={examples.length} index={index}
+    itemKey={position => examples[position].page}
+    onMove={direction => setIndex(previous => (previous + direction + examples.length) % examples.length)}>
+    {(position, active) => {
+      const current = examples[position];
+      return <Moment type="button" tabIndex={active ? 0 : -1} aria-live={active ? "polite" : undefined} onClick={event => {
+        const card = event.currentTarget;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const date = card.querySelector<HTMLElement>("[data-card-date]");
+        const story = card.querySelector<HTMLElement>("[data-card-story]");
         const dateBox = date?.getBoundingClientRect();
         const storyBox = story?.getBoundingClientRect();
         onOpen({
           left: rect.left, top: rect.top, width: rect.width, height: rect.height,
-          card: card && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? {
+          card: !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? {
             page: current.page, radius: getComputedStyle(card).borderRadius,
             date: dateBox?.height ? { left: dateBox.left, top: dateBox.top, text: date?.innerText ?? "" } : undefined,
             story: story && storyBox ? { left: storyBox.left, top: storyBox.top, width: storyBox.width, fontSize: parseFloat(getComputedStyle(story).fontSize) } : undefined,
           } : undefined,
         }, current.page);
       }}>
-      {examples.map((item, position) => (
-        <Moment key={item.page} aria-hidden={position !== index}
-          data-depth={(position - index + examples.length) % examples.length}>
-          {item.photo && <Image src={item.photo} alt={item.alt} fill sizes="(max-width: 480px) 90vw, 420px"
-            priority={position === 0} draggable={false} />}
-          <Caption data-photo={item.photo ? "" : undefined} data-story={item.story ? "" : undefined}>
-            <span data-card-date>6월 {item.day}일</span>
-            {item.story && <span data-card-story>{item.story}</span>}
-          </Caption>
-        </Moment>
-      ))}
-      <HiddenLabel>예시 {current.page}쪽 펼쳐보기</HiddenLabel>
-    </Stack>
-  </Gallery>;
+        <Image src={current.photo} alt={current.alt} fill sizes="(max-width: 480px) 90vw, 420px"
+          priority={position === 0} draggable={false} />
+        <Caption data-photo="" data-story={current.story ? "" : undefined}>
+          <span data-card-date>6월 {current.day}일</span>
+          {current.story && <span data-card-story>{current.story}</span>}
+        </Caption>
+        <HiddenLabel>예시 {current.page}쪽 펼쳐보기</HiddenLabel>
+      </Moment>;
+    }}
+  </MadiCardStack>;
 }
 
 const Entry = styled(ScreenFrame)`
@@ -243,63 +138,11 @@ const Intro = styled.h1`
   margin: 0 0 1cqh; word-break: keep-all;
   &:focus { outline: none; }
 `;
-const Gallery = styled.section`
-  margin-block: -7px; padding-block: 7px;
-  overflow: clip;
-  clip-path: inset(0);
-  mask-repeat: no-repeat;
-  mask-image: linear-gradient(transparent, black 10px, black calc(100% - 10px), transparent);
-  container-type: size; display: grid; justify-items: center;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: center;
-  > * { grid-area: 1 / 1; width: min(100%, 85cqh, 420px); }
-  min-width: 0; min-height: 0;
-`;
-const Stack = styled(BaseButton)`
-  height: min(70cqh, 104cqw, 438px);
-  position: relative; isolation: isolate;
-  padding: 0; background: transparent; border-radius: 28px;
-  touch-action: pinch-zoom; user-select: none;
-  cursor: grab;
-  &[data-dragging] {
-    cursor: grabbing;
-    [data-depth="0"] {
-      transition: none;
-      transform: translateY(var(--pull));
-      @media (prefers-reduced-motion: reduce) {
-        transform: translateY(clamp(-6px, var(--pull), 6px));
-      }
-    }
-  }
-  &[data-dragging="next"] [data-depth="1"],
-  &[data-dragging="previous"] [data-depth="4"] {
-    z-index: 4;
-    @media (prefers-reduced-motion: no-preference) {
-      transition: none;
-      --rest: calc(1 - var(--progress));
-    }
-  }
-`;
-const Moment = styled.span`
-  position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+const Moment = styled(BaseButton)`
+  position: relative; display: block; padding: 0; border-radius: inherit; overflow: hidden;
   background: var(--color-secondary-200);
   box-shadow: 0 8px 20px rgb(27 34 42 / 10%);
   img { object-fit: cover; pointer-events: none; }
-  &[data-depth="0"] { z-index: 5; }
-  &[data-depth="1"] { --offset: -12%; --tilt: 1.5deg; }
-  &[data-depth="2"] { --offset: -24%; --tilt: -1.6deg; }
-  &[data-depth="3"] { --offset: 24%; --tilt: 1.4deg; }
-  &[data-depth="4"] { --offset: 12%; --tilt: -1.2deg; }
-  &[data-depth="1"], &[data-depth="4"] { z-index: 2; --shrink: .05; --fade: .12; }
-  &[data-depth="2"], &[data-depth="3"] { z-index: 1; --shrink: .1; --fade: .26; }
-  &:not([data-depth="0"]) {
-    --rest: 1;
-    transform: translateY(calc(var(--offset) * var(--rest)))
-      scale(calc(1 - var(--shrink) * var(--rest))) rotate(calc(var(--tilt) * var(--rest)));
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    transition: transform 480ms cubic-bezier(.2,.75,.22,1), opacity 380ms ease;
-    &:not([data-depth="0"]) { opacity: calc(1 - var(--fade) * var(--rest)); }
-  }
 `;
 const Caption = styled.span`
   [data-depth]:not([data-depth="0"]) & { opacity: 0; }

@@ -33,8 +33,9 @@ test("마디 스택은 제스처를 유지하며 명시적 이전·다음·방�
   assert.match(source, /onClick=\{\(\) => moveStack\(-1\)\}/);
   assert.match(source, /onClick=\{\(\) => moveStack\(1\)\}/);
   assert.equal(source.match(/disabled=\{entries.length < 2\}/g)?.length, 2);
-  assert.match(source, /event.currentTarget.contains\(event.target as Node\)/);
-  for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) assert.ok(source.includes(`"${key}"`));
-  assert.match(source, /querySelector<HTMLButtonElement>\('\[aria-pressed="true"\]'\)\?\.focus/);
-  assert.match(source, /onWheel=\{scrollStack\}/); assert.match(source, /onPointerMove=\{updateStackDrag\}/);
+  const stack = readFileSync("src/features/tuti/components/MadiCardStack.tsx", "utf8");
+  assert.match(stack, /event.currentTarget.contains\(event.target as Node\)/);
+  for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) assert.ok(stack.includes(`"${key}"`));
+  assert.ok(stack.includes('[data-depth="0"] > button'));
+  assert.match(stack, /onWheel=/); assert.match(stack, /onPointerMove=/);
 });
