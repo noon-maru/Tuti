@@ -38,14 +38,14 @@ function visibleRect(element: HTMLElement | null) {
   return rect && rect.width > 1 && rect.height > 1 ? rect : null;
 }
 
-function arrivalTarget(root: HTMLElement, kind: FirstMadiHandoffKind, id: string) {
+function arrivalTarget(root: HTMLElement, kind: FirstMadiHandoffKind, id: string, singleCover = false) {
   const attribute = targetAttribute[kind];
   for (const node of root.querySelectorAll<HTMLElement>(`[${attribute}]`)) {
     if (node.getAttribute(attribute) !== id || node.closest("[data-first-madi-handoff]")) continue;
     if (kind !== "shelf") return node;
     if (node.hasAttribute("data-carousel-active")) {
       if (node.getAttribute("data-carousel-active") !== "true") continue;
-      return node.querySelector<HTMLElement>("[data-harumadi-spread-preview]");
+      return node.querySelector<HTMLElement>(singleCover ? "[data-book-opening-origin]" : "[data-harumadi-spread-preview]");
     }
     return node.querySelector<HTMLElement>("[data-harumadi-spine], [data-book-cover] > span");
   }
@@ -57,7 +57,8 @@ export function startFirstMadiHandoff({ scene, kind, ownerId, bookId, entryId, n
   if (active?.scene === scene) return;
   active?.cancel();
   const root = scene.closest<HTMLElement>("[data-app-viewport]");
-  const page = scene.querySelector<HTMLElement>("[data-placement-page]");
+  const singleCover = kind === "shelf" && scene.hasAttribute("data-harumadi-settings-cover");
+  const page = singleCover ? scene : scene.querySelector<HTMLElement>("[data-placement-page]");
   const source = kind === "read" ? page : scene;
   const viewport = visibleRect(root ?? null), sourceRect = visibleRect(source), pageRect = visibleRect(page);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -84,7 +85,7 @@ export function startFirstMadiHandoff({ scene, kind, ownerId, bookId, entryId, n
   root.append(layer);
 
   const previousVisibility = source.style.visibility;
-  const screen = scene.closest<HTMLElement>("[aria-labelledby='madi-create-heading']");
+  const screen = scene.closest<HTMLElement>(singleCover ? "[data-harumadi-editor]" : "[aria-labelledby='madi-create-heading']");
   const previouslyInert = screen?.inert;
   source.style.visibility = "hidden";
   if (screen) screen.inert = true;
@@ -124,7 +125,7 @@ export function startFirstMadiHandoff({ scene, kind, ownerId, bookId, entryId, n
     const find = () => {
       frame = 0;
       if (ended || !navigated) return;
-      const target = arrivalTarget(root, kind, kind === "read" ? entryId : bookId);
+      const target = arrivalTarget(root, kind, kind === "read" ? entryId : bookId, singleCover);
       if (kind === "shelf" && target) {
         const targetBox = target.getBoundingClientRect();
         const scroller = target.closest<HTMLElement>("[data-scroll-region]");

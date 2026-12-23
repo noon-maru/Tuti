@@ -14,13 +14,16 @@ import { addMadiToHarumadi } from "@/lib/addMadiToHarumadi";
 import { HarumadiTitleHint } from "@/features/tuti/components/HarumadiTitleHint";
 import { groupHarumadiChoices } from "@/shared/harumadi/recentChoices";
 import type { Harumadi } from "@/shared/api/harumadi";
+import type { TutiJournalEntry } from "@/shared/api/journal";
+import { SavedMadiPaper } from "../../components/SavedMadiPaper";
 import { getHarumadiPdfCoverPalette } from "@/shared/api/harumadiPdf";
 import { useHarumadiSearch } from "@/features/tuti/hooks/useHarumadiSearch";
 import { useHarumadiLibrary } from "@/features/tuti/hooks/useHarumadiLibrary";
 import { MadiSearchField } from "@/features/tuti/components/MadiSearchField";
 import { harumadiSharingNotice } from "@/shared/harumadi/sharingAudience";
 
-export function MadiHarumadiSelection({ ownerId, entryId, initialBookId, onDone, onNext, existingEntry = false, onBusyChange }: {
+export function MadiHarumadiSelection({ ownerId, entryId, entry, initialBookId, onDone, onNext, existingEntry = false, onBusyChange }: {
+  entry?: TutiJournalEntry;
   ownerId: string; entryId: string; initialBookId?: string | null;
   onDone: () => void; onNext: (bookId?: string) => void;
   existingEntry?: boolean; onBusyChange?: (busy: boolean) => void;
@@ -29,7 +32,17 @@ export function MadiHarumadiSelection({ ownerId, entryId, initialBookId, onDone,
   const [selected, setSelected] = useState<string | null>(initialBookId ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [completion, setCompletion] = useState<{ id: string; title: string } | null>();
+  const [completion, setCompletion] = useState<Harumadi | null>();
+  const paper = useRef<HTMLDivElement>(null);
+  const [origin, setOrigin] = useState<DOMRect>();
+  const memory = entry?.id === entryId ? entry : undefined;
+  const finish = (book: Harumadi | null) => {
+    const node = paper.current;
+    const rect = node?.getBoundingClientRect();
+    const viewport = node?.closest("[data-scroll-region]")?.getBoundingClientRect();
+    if (rect && viewport && rect.bottom > viewport.top && rect.top < viewport.bottom) setOrigin(rect);
+    setCompletion(book);
+  };
   const finished = completion !== undefined;
   const saving = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -68,7 +81,7 @@ export function MadiHarumadiSelection({ ownerId, entryId, initialBookId, onDone,
       void client.invalidateQueries({ queryKey: ["harumadi-content", ownerId] });
       client.removeQueries({ queryKey: ["recent-harumadis", ownerId] });
       client.removeQueries({ queryKey: ["library-cover", ownerId] });
-      setCompletion({ id: selectedBook.id, title: selectedBook.title });
+      finish(selectedBook);
     } catch (cause) {
       setError(`마디는 저장되어 있어요. ${cause instanceof Error ? cause.message : "하루마디에 담지 못했어요. 다시 시도해주세요."}`);
     } finally { saving.current = false; setBusy(false); onBusyChange?.(false); }
@@ -81,7 +94,8 @@ export function MadiHarumadiSelection({ ownerId, entryId, initialBookId, onDone,
 
   if (finished) return <Frame aria-labelledby="madi-collection-heading">
     <Header><BackButton aria-label="작성 마치기" onClick={onDone} /></Header>
-    <Completion role="status"><Check size={30} aria-hidden="true" />
+    <Completion role="status">
+      {memory ? <SavedMadiPaper entry={memory} book={completion} origin={origin} /> : <Check size={30} aria-hidden="true" />}
       <h1 id="madi-collection-heading" ref={heading} tabIndex={-1}>{existingEntry ? "하루마디에 담았어요." : "마디를 남겼어요."}</h1>
       <p>{completion ? `‘${completion.title}’에 담았어요.` : "전체 마디 보기에서 언제든 다시 볼 수 있어요."}</p>
     </Completion>
@@ -107,6 +121,7 @@ export function MadiHarumadiSelection({ ownerId, entryId, initialBookId, onDone,
     </Header>
     <Content data-scroll-region>
       <Intro><h1 id="madi-collection-heading" ref={heading} tabIndex={-1}>어느 하루마디에 담아둘까요?</h1><p>지금 담지 않아도 남긴 마디는 ‘나의 마디’에 있어요.</p></Intro>
+      {memory && <SavedMadiPaper ref={paper} entry={memory} />}
       {query.isPending || (!search.searching && recentQuery.isPending) ? <Notice role="status">하루마디를 불러오고 있어요.</Notice>
         : query.isError && !query.data ? <Notice role="alert">하루마디를 불러오지 못했어요.<TextButton onClick={() => void query.refetch()}>다시 불러오기</TextButton></Notice>
         : !books.length ? <Notice><BookOpen size={28} strokeWidth={1.3} /><p>{search.searching ? "이름이 일치하는 하루마디가 없어요." : "이 마디를 담을 새 하루마디를 만들어보세요."}</p>{search.searching && <TextButton onClick={() => search.setSearch("")}>전체 하루마디 보기</TextButton>}</Notice>
@@ -120,7 +135,7 @@ export function MadiHarumadiSelection({ ownerId, entryId, initialBookId, onDone,
     </Content>
     <Footer>
       {emptyLibrary ? <CreateLink href={createBookHref} aria-disabled={busy} tabIndex={busy ? -1 : undefined} onClick={guardBookCreation}>새 하루마디 만들어 담기</CreateLink> : <PrimaryButton disabled={busy || !canAdd} onClick={() => void complete()}>{busy ? "담고 있어요…" : "이 하루마디에 담기"}</PrimaryButton>}
-      <TextButton disabled={busy} onClick={() => { if (existingEntry) onDone(); else setCompletion(null); }}>지금은 담지 않기</TextButton>
+      <TextButton disabled={busy} onClick={() => { if (existingEntry) onDone(); else finish(null); }}>지금은 담지 않기</TextButton>
     </Footer>
   </Frame>;
 }
@@ -140,5 +155,5 @@ const Choice = styled.label<{ $selected: boolean }>`display: flex; align-items: 
 const Spine = styled.span`width: 38px; height: 52px; flex: none; display: grid; place-items: center; border: 1px solid var(--color-border); border-left: 3px solid #dce3d6; border-radius: 1px 4px 4px 1px; background: #fff; color: var(--color-text-muted);`;
 const Notice = styled.div`padding: 24px 0; display: grid; justify-items: center; gap: 12px; text-align: center; color: var(--color-text-muted); font-size: 14px; line-height: 1.8; p { margin: 0; }`;
 const ErrorMessage = styled.p`font-size: 13px; line-height: 1.7; color: var(--color-danger, #b84242);`;
-const Completion = styled.div`flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; text-align: center; padding: 24px 0; > svg { flex: none; color: var(--color-brand-800); } h1 { ${screenTitleStyles} &:focus { outline: none; } } p { margin: 0; color: var(--color-text-muted); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }`;
+const Completion = styled.div`flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; text-align: center; padding: 12px 0; @container app-viewport (max-height: 620px) { gap: 8px; padding: 4px 0; } > svg { flex: none; color: var(--color-brand-800); } h1 { ${screenTitleStyles} &:focus { outline: none; } } p { margin: 0; color: var(--color-text-muted); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }`;
 const Footer = styled.footer`flex: none; display: grid; gap: 4px; > button, > a { min-height: 44px; white-space: normal; line-height: 1.6; } > button:last-child { font-size: 14px; color: var(--color-text-muted); }`;

@@ -10,6 +10,21 @@ import { ensureSession } from "@/lib/auth/session";
 import { preferencesStorage } from "@/lib/storage/preferencesStorage";
 import { harumadiReadCache } from "@/lib/harumadiReadCache";
 import { harumadiContent } from "./fixtures/harumadiContent";
+import { SavedMadiPaper } from "@/features/tuti/components/SavedMadiPaper";
+
+test("저장한 원본은 담기 전, 담기 성공, 건너뛰기에서 서로 다른 모습으로 남는다", () => {
+  const { entries: [entry], harumadi } = harumadiContent();
+  const choosing = renderToStaticMarkup(createElement(SavedMadiPaper, { entry }));
+  assert.match(choosing, /가볍게 걸었던 하루/);
+  assert.doesNotMatch(choosing, /data-saved-motion/);
+  const placed = renderToStaticMarkup(createElement(SavedMadiPaper, { entry, book: { ...harumadi, paperColor: "ivory" } }));
+  assert.match(placed, /data-saved-motion="book"/);
+  assert.match(placed, /함께한 하루/);
+  assert.match(placed, /#FFFCF4/);
+  const skipped = renderToStaticMarkup(createElement(SavedMadiPaper, { entry, book: null }));
+  assert.match(skipped, /data-saved-motion="stack"/);
+  assert.doesNotMatch(skipped, /함께한 하루/);
+});
 
 test("첫 마디 완료는 바로 펼쳐볼 수 있고 후속 마디는 서버의 연결 결과로 담기 화면을 연다", () => {
   const screen = readFileSync("src/features/tuti/screens/journal/MadiCreateScreen.tsx", "utf8");

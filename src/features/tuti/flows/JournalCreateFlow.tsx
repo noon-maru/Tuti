@@ -63,7 +63,7 @@ function SavedMadiSelection({ ownerId, entryId }: { ownerId?: string; entryId: s
   if (query.isError) return <JournalDetailStatusScreen message="저장한 마디를 확인하지 못했어요." onBack={done} onRetry={() => void query.refetch()} />;
   // Resolve only within the current account's permission-filtered query; never recreate a missing entry.
   if (!query.entries.some(entry => entry.id === entryId)) return <JournalDetailStatusScreen message="이 계정에서 마디를 찾지 못했어요. 전체 마디에서 확인해주세요." onBack={done} />;
-  return <MadiHarumadiSelection ownerId={ownerId} entryId={entryId} onDone={done} onNext={bookId => {
+  return <MadiHarumadiSelection ownerId={ownerId} entryId={entryId} entry={query.entries.find(item => item.id === entryId)} onDone={done} onNext={bookId => {
     router.replace(bookId ? `/madi/new?from=library&harumadiId=${encodeURIComponent(bookId)}&continue=1`
       : `/madi/new${source === "explore" ? "?from=explore" : source === "library" || source === "welcome" ? "?from=library" : ""}`);
   }} />;

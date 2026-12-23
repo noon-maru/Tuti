@@ -19,6 +19,7 @@ function fixture(add: (...args: unknown[]) => Promise<unknown>, recentError = fa
   let index = 0, refIndex = 0, done = 0;
   const next: Array<string | undefined> = [];
   const deps: Record<string, unknown> = {
+    "../../components/SavedMadiPaper": { SavedMadiPaper: "div" },
     react: { ...React, useState: (initial: unknown) => {
       const i = index++; if (!(i in states)) states[i] = initial;
       return [states[i], (value: unknown) => { states[i] = value; }];

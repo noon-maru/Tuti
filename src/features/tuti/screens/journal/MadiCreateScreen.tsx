@@ -113,6 +113,7 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
   const cameraInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  const previewOrigin = useRef<{ parts: FirstMadiOrigins; top: number } | null>(null);
   const placementScene = useRef<HTMLDivElement>(null);
   const today = getKoreanDateKey();
   const draft = prepareFirstJournalDraft({ image, title, content, date, place }, today);
@@ -185,10 +186,17 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
     }, reduced ? FIRST_MADI_REDUCED_HANDOFF_MS : FIRST_MADI_HANDOFF_MS);
     return () => window.clearTimeout(timer);
   }, [assemblingFirstMadi, placementOrigins]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (preview) return;
-    scroll.current?.scrollTo({ top: 0 });
+    const viewport = scroll.current;
+    const origin = previewOrigin.current;
+    const returning = stage === "write" && origin && !saved;
+    viewport?.scrollTo({ top: returning ? origin.top : 0 });
     heading.current?.focus({ preventScroll: true });
+    if (returning || saved) previewOrigin.current = null;
+    if (viewport && origin && stage === "preview" && !saved && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return animateFirstMadiAssembly(viewport, viewport, origin.parts, true);
+    }
   }, [stage, saved, preview]);
 
   const cancelCrop = useCallback(() => {
@@ -328,7 +336,7 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
 
   if (saved && inHarumadi && !continueInHarumadi) return <AppLoadingScreen label="하루마디에 담고 있어요." />;
   if (saved && needsBookSelection && harumadiSelection) return <MadiHarumadiSelection key={saved.id}
-    {...harumadiSelection} entryId={saved.id} onNext={nextMadi} />;
+    {...harumadiSelection} entryId={saved.id} entry={saved} onNext={nextMadi} />;
 
   return <Frame aria-labelledby="madi-create-heading" data-first-madi-write-target={!preview && inHarumadi && !saved ? (draftDestination ?? destination)?.id : undefined}>
     <Header>
@@ -398,7 +406,8 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
         <PlacedMemory $book={Boolean(bookStep)} data-placement-page><MemoryPage firstSaved compact={Boolean(bookStep)} title={saved.title} image={saved.image ? image ?? saved.image : null} content={saved.content}
           date={getKoreanDateKey(new Date(saved.visitedAt))} place={saved.placeName === "남긴 공간" ? "" : saved.placeName}
           ownerId={draftOwnerId} pets={placedPets} /></PlacedMemory>
-      </FirstMadiPlacement> : (saved || stage === "preview") && <MemoryPage
+      </FirstMadiPlacement> : (saved || stage === "preview") && <PreviewSheet data-placement-page>
+      <MemoryPage
         title={saved ? saved.title : title.trim()}
         image={saved ? saved.image : image}
         content={saved ? saved.content : content.trim()}
@@ -406,7 +415,7 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
         place={saved ? (saved.placeName === "남긴 공간" ? "" : saved.placeName) : place.trim()}
         ownerId={draftOwnerId}
         pets={saved ? placedPets : selectedPets}
-      />}
+      /></PreviewSheet>}
       {bookStep?.settled && firstPlacement && onRenameFirstHarumadi && <BookNamePrompt data-placement-rename data-first-madi-reveal>
         <p>하루마디의 이름을 바꿔볼까요?</p>
         <TextButton type="button" onClick={() => onRenameFirstHarumadi(firstPlacement)}>이름 바꾸기</TextButton>
@@ -429,7 +438,11 @@ export function MadiCreateScreen({ onBack, onSave, onCollection, onSaved, onOpen
         : stage === "write" ? <>
           {inHarumadi && destinationVerified && destination && <PrivacyHint>{destination.title} · {harumadiSharingNotice(destination)}</PrivacyHint>}
           <PrimaryButton type="button" disabled={!draft || saving || saveBlocked || petProfileBusy} onClick={() => void save()}>{saving ? "마디를 저장하고 있어요…" : editingSaved ? "변경사항 저장" : image && !title.trim() && !content.trim() ? "사진으로 마디 남기기" : `${madiLabel} 남기기`}</PrimaryButton>
-          <TextButton type="button" disabled={!draft || saving || restoringDraft || petProfileBusy} onClick={() => { if (!petProfileBusyRef.current) { setError(""); setStage("preview"); } }}>미리보기</TextButton>
+          <TextButton type="button" disabled={!draft || saving || restoringDraft || petProfileBusy} onClick={() => {
+            if (petProfileBusyRef.current) return;
+            previewOrigin.current = { parts: firstMadiOrigins(scroll.current), top: scroll.current?.scrollTop ?? 0 };
+            setError(""); setStage("preview");
+          }}>미리보기</TextButton>
         </>
           : <>{inHarumadi && destinationVerified && destination && <PrivacyHint>{destination.title} · {harumadiSharingNotice(destination)}</PrivacyHint>}<PrimaryButton type="button" disabled={!draft || saving || saveBlocked} onClick={() => void save()}>{saving ? "마디를 저장하고 있어요…" : editingSaved ? "이대로 수정 저장" : "이대로 마디 남기기"}</PrimaryButton><TextButton type="button" disabled={saving} onClick={() => setStage("write")}>조금 더 고치기</TextButton></>}
     </Footer>
@@ -465,6 +478,14 @@ const HeaderTitle = styled.span<{ $book?: boolean }>`${screenTitleStyles} min-wi
 const StepCount = styled.div`font-size: 12px; color: var(--color-text-muted); display: flex; justify-content: center;`;
 const Content = styled.div<{ $choosing: boolean }>`flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 24px; display: flex; flex-direction: column; gap: 20px; > * { flex-shrink: 0; }
   &[data-first-madi-scene] { overflow-anchor: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-madi-source="photo"] { animation: place-photo 320ms cubic-bezier(.16,1,.3,1); }
+    @keyframes place-photo { from { opacity: .4; transform: scale(1.05); } }
+  }
+  [data-madi-source="photo"], [data-madi-source="pets"], [data-madi-source="place"] { transition: opacity 180ms ease; }
+  &:has([data-long-story]:focus-within) {
+    [data-madi-source="photo"], [data-madi-source="pets"], [data-madi-source="place"]:not(:has([aria-invalid="true"])) { opacity: .78; }
+  }
   ${({ $choosing }) => $choosing && `padding-top: clamp(24px, 7cqh, 64px);`}
   @container app-viewport (max-height: 620px) { padding-top: 2px; gap: 16px; }
 `;
@@ -507,6 +528,14 @@ const PetDisclosure = styled.details`
   min-width: 0;
   &[open] .pet-chevron { transform: rotate(180deg); }
   .pet-options { padding: 12px 4px 0; }
+`;
+const PreviewSheet = styled.div`
+  article { gap: 18px; }
+  article > p { margin: 0; font-size: 16px; line-height: 1.85; }
+  article > h2 { font: 600 19px/1.5 var(--font-emotional); }
+  article > h2 + p { margin-top: -10px; }
+  article:not(:has([data-page-image])) > :nth-child(2) { margin-top: auto; }
+  article:has([data-page-image]):not(:has(h2,p)) [data-page-image] { flex: 1; }
 `;
 const Page = styled.article`position: relative; min-height: 420px; width: 100%; display: flex; flex-direction: column; gap: 32px; padding: 28px 24px; border: 1px solid #e6edf4; border-radius: 3px; background: #fff;`;
 const PageMeta = styled.div`display: flex; justify-content: space-between; gap: 20px; font-size: 10px; line-height: 1.7; > span { min-width: 0; overflow-wrap: anywhere; }`;

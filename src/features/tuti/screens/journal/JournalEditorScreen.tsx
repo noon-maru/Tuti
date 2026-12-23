@@ -611,6 +611,8 @@ const Editor = styled.div`
 
 const ImageArea = styled.div<{ $hasImage: boolean }>`
   position: relative;
+  transition: opacity 180ms ease;
+  [data-scroll-region]:has([data-long-story]:focus-within) & { opacity: .72; }
   width: min(100%, ${journalImageMaxWidth}px);
   flex: 0 0 auto;
   align-self: center;

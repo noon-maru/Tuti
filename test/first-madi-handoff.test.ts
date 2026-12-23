@@ -137,6 +137,23 @@ test("책장 복귀는 같은 계정의 펼쳐진 책으로만 이어지고 계�
   assert.ok(f.motions.every(motion => motion.cancel));
 });
 
+test("새 표지는 펼친 두 쪽이 아니라 새 책 오른쪽 한 면으로 이동한다", async () => {
+  const f = fixture();
+  f.screen.setAttribute("data-harumadi-editor", "");
+  f.scene.setAttribute("data-harumadi-settings-cover", "");
+  f.scene.children.slice().forEach(child => child.remove());
+  const book = f.destination("data-first-madi-shelf-book", "book");
+  book.setAttribute("data-carousel-active", "true");
+  const page = f.destination("data-book-opening-origin", "true");
+  book.append(page);
+  f.start("shelf"); f.nextFrame();
+  assert.equal(f.navigations, 1);
+  assert.equal(f.motions[2].frames[1].transform, f.exports.firstMadiHandoffTransform(f.scene.rect, page.rect));
+  f.motions.forEach(motion => motion.finish()); await flush();
+  assert.equal(f.layer(), null);
+  assert.equal(f.screen.inert, false);
+});
+
 test("동작 줄이기는 대기나 임시 레이어 없이 원래 경로로 이동한다", () => {
   const f = fixture(true);
   f.start("continue");

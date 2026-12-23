@@ -19,6 +19,7 @@ import { Frame, Header, Body, ReaderTools } from "@/features/tuti/components/Har
 import { HarumadiPdfPreview } from "@/features/tuti/components/HarumadiPdfPreview";
 import { HarumadiPageViewer } from "@/features/tuti/components/HarumadiPageViewer";
 import { HarumadiSettingsCover } from "@/features/tuti/components/HarumadiSettingsCover";
+import { startFirstMadiHandoff } from "@/features/tuti/lib/firstMadiHandoff";
 import { HarumadiPurchaseButton } from "@/features/tuti/components/HarumadiPurchaseButton";
 import { HarumadiPeriodFields, HarumadiTitleIdeas } from "@/features/tuti/components/HarumadiMemoryContext";
 import { parseHarumadiPeriod } from "@/shared/harumadi/period";
@@ -42,7 +43,7 @@ import { exportHarumadiPdf } from "@/lib/harumadiPdfExport";
 import { pdfExportStatus } from "@/shared/harumadi/pdfExportStatus";
 import { getSessionSnapshot } from "@/lib/auth/session";
 import { HARUMADI_PDF_TITLE_LIMIT, type HarumadiPdfInput } from "@/shared/api/harumadiPdf";
-import type { Harumadi, HarumadiSettings } from "@/shared/api/harumadi";
+import type { Harumadi, HarumadiSettings, HarumadiList } from "@/shared/api/harumadi";
 import type { HarumadiBookRect } from "@/shared/harumadi/transitionGeometry";
 import { ANDROID_BACK_EVENT } from "@/features/tuti/navigation/androidBack";
 import { HARUMADI_BACK_COVER_TEXT_LIMIT, LEGACY_HARUMADI_BACK_COVER_TEXT, isHarumadiBackCoverText, pickHarumadiBackCoverText } from "@/shared/harumadi/backCover";
@@ -169,6 +170,7 @@ function HarumadiEditor({ owner, initial, read, immediatePage, verified, refresh
   const periodValid = Boolean(parseHarumadiPeriod({ periodStart: settings.periodStart, periodEnd: settings.periodEnd }));
   const refreshLibrary = useCallback(() => { void client.invalidateQueries({ queryKey: ["library-harumadis", owner] }); void client.invalidateQueries({ queryKey: ["harumadi-content", owner] }); client.removeQueries({ queryKey: ["library-cover", owner] }); }, [client, owner]);
   const savedEntry = useRef<string | null>(null);
+  const created = useRef(false);
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [mode]);
   useEffect(() => {
     if (!initial || !verified || mode !== "pages" || busy || closing || (initial.revision === harumadi?.revision && initial.updatedAt === harumadi?.updatedAt && initial.entryIds.join(",") === harumadi?.entryIds.join(","))) return;
@@ -178,15 +180,35 @@ function HarumadiEditor({ owner, initial, read, immediatePage, verified, refresh
   }, [initial, verified, mode, busy, closing, harumadi?.revision, harumadi?.updatedAt, harumadi?.entryIds]);
 
   async function saveSettings() {
-    if (readOnly || busy || !settings.title.trim() || !backCoverTextValid || !periodValid || (titleNeedsConfirmation && !confirmed) || !sensitivePolicy) return;
+    if (created.current || readOnly || busy || !settings.title.trim() || !backCoverTextValid || !periodValid || (titleNeedsConfirmation && !confirmed) || !sensitivePolicy) return;
     setBusy(true); setError("");
     try {
       const input = { ...settings, freeformNonSensitiveConfirmed: confirmed };
       const saved = harumadi ? await updateHarumadi(owner, harumadi.id, { ...input, revision: harumadi.revision, entryIds: harumadi.entryIds }) : await createHarumadi(owner, input);
+      if (getSessionSnapshot()?.userId !== owner) return;
+      if (!harumadi) {
+        created.current = true;
+        // Only extend an already complete library. A cold cache still needs the full query.
+        client.setQueryData<{ pages: HarumadiList[] }>(["library-harumadis", owner, "all"], cached =>
+          cached?.pages.length ? { pages: cached.pages.map((page, index) => ({
+            ...page, harumadis: [...(index === 0 ? [saved] : []), ...page.harumadis.filter(item => item.id !== saved.id)],
+          })) } : undefined);
+      }
       updateFirstMadiShelf(client, owner, saved);
       if (shouldNotifyDuplicateTitle(harumadi, saved)) showToast(DUPLICATE_HARUMADI_TITLE_NOTICE);
       refreshLibrary();
-      if (!harumadi) { router.replace(`${harumadiPath(saved.id)}${addEntryId ? `&addEntryId=${encodeURIComponent(addEntryId)}` : ""}`); return; }
+      if (!harumadi) {
+        if (addEntryId) {
+          router.replace(`${harumadiPath(saved.id)}&addEntryId=${encodeURIComponent(addEntryId)}`);
+          return;
+        }
+        const scene = frame.current?.querySelector<HTMLElement>("[data-harumadi-settings-cover]");
+        const navigate = () => router.replace("/");
+        if (!scene) { navigate(); return; }
+        scene.scrollIntoView({ block: "nearest", behavior: "instant" });
+        startFirstMadiHandoff({ scene, kind: "shelf", ownerId: owner, bookId: saved.id, entryId: "", navigate });
+        return;
+      }
       if (onClose && initialMode === "settings") { settingsReturn?.onSaved(saved); onClose(); return; }
       setHarumadi(saved); setSettings(saved); setMode("pages");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "하루마디를 저장하지 못했어요."); }
@@ -316,7 +338,7 @@ function HarumadiEditor({ owner, initial, read, immediatePage, verified, refresh
         <CoverSetup $creating={!harumadi}>
           <CoverPreview title={settings.title} coverStyle={settings.coverStyle} entries={chosen} />
           <NameField $creating={!harumadi}>
-            <Label htmlFor="harumadi-title">하루마디 이름</Label><TitleInput id="harumadi-title" value={settings.title} maxLength={HARUMADI_PDF_TITLE_LIMIT} onChange={event => { setSettings({ ...settings, title: event.target.value }); setConfirmed(false); }} />
+            <Label htmlFor="harumadi-title">하루마디 이름</Label><TitleInput id="harumadi-title" disabled={busy} value={settings.title} maxLength={HARUMADI_PDF_TITLE_LIMIT} onChange={event => { setSettings({ ...settings, title: event.target.value }); setConfirmed(false); }} />
             {!harumadi && <small>{settings.coverStyle.endsWith("-image") ? "마디를 담으면 첫 사진이 표지가 돼요." : "이름과 표지는 나중에도 바꿀 수 있어요."}</small>}
           </NameField>
         </CoverSetup>
@@ -393,6 +415,7 @@ const BackCoverInput = styled.textarea`${inputControlStyles} resize: vertical; m
 const BackCoverTools = styled.div`display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; small { font-size: 12px; color: var(--color-text-muted); } button { font-size: 13px; }`;
 const Confirmation = styled.label`display: flex; gap: 9px; align-items: flex-start; margin: 18px 0; font-size: 13px; line-height: 1.7; input { margin-top: 3px; flex: none; }`;
 const SettingsPanel = styled.div<{ $creating: boolean }>`
+  [data-cover-paper], [data-harumadi-page="empty"] > * { transition: background-color 180ms ease, color 180ms ease; }
   [data-harumadi-appearance] { margin-block: 24px; }
   display: ${({ $creating }) => $creating ? "flex" : "contents"};
   > p { font-size: 14px; line-height: 1.8; color: var(--color-text-muted); white-space: pre-line; }

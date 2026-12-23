@@ -47,7 +47,7 @@ export function firstMadiPageOrigin(scene: HTMLElement | null, viewport: HTMLEle
   return { x: page.left - bounds.left, y: page.top - bounds.top, width: page.width };
 }
 
-export function animateFirstMadiAssembly(scene: HTMLElement, viewport: HTMLElement, origins: FirstMadiOrigins) {
+export function animateFirstMadiAssembly(scene: HTMLElement, viewport: HTMLElement, origins: FirstMadiOrigins, preview = false) {
   const page = scene.querySelector<HTMLElement>("[data-placement-page]");
   const article = page?.querySelector("article");
   if (!page || !article || typeof page.animate !== "function") return;
@@ -74,8 +74,12 @@ export function animateFirstMadiAssembly(scene: HTMLElement, viewport: HTMLEleme
   });
 
   for (const { node, index, origin, x, y, scale } of fragments) {
-    animate(node, [{ transform: `translate(${x}px, ${y}px) scale(${scale})`, opacity: origin ? 1 : 0 },
-      { transform: "none", opacity: 1 }], { duration: assemblyDuration, delay: index * fragmentStagger });
+    animate(node, [{ transformOrigin: "top left", transform: `translate(${x}px, ${y}px) scale(${scale})`, opacity: origin ? 1 : 0 },
+      { transformOrigin: "top left", transform: "none", opacity: 1 }], { duration: preview ? 360 : assemblyDuration, delay: index * (preview ? 12 : fragmentStagger) });
+  }
+  if (preview) {
+    animate(article, [{ borderColor: "transparent" }, {}], { duration: 360 });
+    return () => animations.forEach(animation => animation.cancel());
   }
   const paperDelay = 130;
   animate(article, [{ backgroundColor: "transparent", borderColor: "transparent" }, {}], { delay: paperDelay, duration: assembledAt - paperDelay });
