@@ -140,10 +140,13 @@ export function MadiCardStack({ label, count, index, onMove, itemKey, children }
 // Keep at most three neighbors on each side and never render the same card twice.
 export function visibleCards(index: number, count: number) {
   const size = Math.min(7, count);
-  return Array.from({ length: size }, (_, i) => {
+  const cards = Array.from({ length: size }, (_, i) => {
     const depth = i - Math.floor((size - 1) / 2);
     return { depth, position: (index + depth + count) % count };
   });
+  // Keep shared DOM nodes in source order. Moving a layer in the DOM cancels
+  // its CSS transition, especially when the last card wraps to the front.
+  return cards.sort((a, b) => a.position - b.position);
 }
 
 const Gallery = styled.section`

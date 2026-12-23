@@ -129,6 +129,19 @@ test("검색 결과가 없을 때 한 번의 전체 보기로 검색과 필터�
   f.dispose();
 });
 
+test("위아래로 넘길 때 남아 있는 카드의 DOM 순서를 유지해 전환이 끊기지 않는다", () => {
+  for (const count of [2, 5, 7, 8, 12]) {
+    for (let index = 0; index < count; index++) {
+      const before = visibleCards(index, count).map(card => card.position);
+      for (const direction of [-1, 1]) {
+        const next = (index + direction + count) % count;
+        const after = visibleCards(next, count).map(card => card.position);
+        assert.deepEqual(after.filter(id => before.includes(id)), before.filter(id => after.includes(id)));
+      }
+    }
+  }
+});
+
 test("카드 스택은 양끝에서 순환하고 기록이 적어도 같은 카드를 중복 표시하지 않는다", () => {
   for (const count of [1, 2, 3, 4, 5, 6, 7, 1000]) {
     for (const index of [0, count - 1]) {
