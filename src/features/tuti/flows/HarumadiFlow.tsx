@@ -1,5 +1,5 @@
 "use client";
-import { sectionHeadingStyles, screenTitleStyles, bodyCopyStyles, captionStyles, inputControlStyles } from "@/shared/ui/typography";
+import { sectionHeadingStyles, screenTitleStyles, captionStyles, inputControlStyles } from "@/shared/ui/typography";
 import { confirmAction, showToast } from "@/lib/feedback";
 import { readFirstMadiPage, updateFirstMadiShelf, type FirstMadiShelfPreview } from "@/lib/firstMadiShelfPreview";
 import { harumadiDeletionMessage } from "@/shared/tuti/deletionCopy";
@@ -15,7 +15,7 @@ import { useSession } from "@/features/tuti/hooks/useSession";
 import { AppLoadingScreen } from "@/features/tuti/components/LoadingIndicator";
 import { BackButton, BaseButton, PrimaryButton, readerActionButtonStyles } from "@/features/tuti/components/buttons";
 import { ContextMenu } from "@/features/tuti/components/ContextMenu";
-import { ScreenFrame } from "@/features/tuti/components/ScreenFrame";
+import { Frame, Header, Body, ReaderTools } from "@/features/tuti/components/HarumadiReaderLayout";
 import { HarumadiPdfPreview } from "@/features/tuti/components/HarumadiPdfPreview";
 import { HarumadiPageViewer } from "@/features/tuti/components/HarumadiPageViewer";
 import { HarumadiSettingsCover } from "@/features/tuti/components/HarumadiSettingsCover";
@@ -377,29 +377,14 @@ function HarumadiEditor({ owner, initial, read, immediatePage, verified, refresh
 
 function useAttachNewEntry(attach: () => Promise<void>) { useEffect(() => { void attach(); }, [attach]); }
 
-const Frame = styled(ScreenFrame)<{ $openingSpread?: boolean }>`position: relative; inset: auto; height: 100%; padding: 0; background: ${({ $openingSpread }) => $openingSpread ? "transparent" : "var(--color-surface)"}; color: var(--color-text);`;
 const BookContents = styled.div`height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--color-surface);`;
 const HeaderTools = styled.div`display: flex; align-items: center; gap: 12px; min-width: 0; > span { flex: none; width: auto; }`;
 const ReaderMenu = styled(ContextMenu)`> button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ui-control-height); padding: 8px 0 8px 8px; font-size: var(--ui-body-size); color: var(--color-text-muted); &:disabled { opacity: .5; } }`;
 const TogetherEntry = styled(BaseButton)`${readerActionButtonStyles} background: var(--color-secondary-200); color: var(--color-secondary-1000); &:disabled { opacity: .5; } &:focus-visible { outline: 2px solid var(--color-brand-700); outline-offset: -2px; }`;
-const Header = styled.header<{ $creating?: boolean; $reading?: boolean; $standard?: boolean; $pdf?: boolean }>`flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: calc(12px + var(--app-safe-area-top, 0px)) var(--screen-padding-right) 0 var(--screen-padding-left); min-height: 50px;
-  ${({ $reading }) => $reading && `padding-top: calc(40px + var(--app-safe-area-top, 0px)); @container app-viewport (max-height: 620px) { padding-top: calc(24px + var(--app-safe-area-top, 0px)); }`}
-  ${({ $standard }) => $standard && `padding-top: var(--screen-padding-top);`}
-  ${({ $pdf }) => $pdf && `justify-content: flex-start; gap: 4px;`}
-  ${({ $creating }) => $creating && `@container app-viewport (max-height: 719px) { padding-top: calc(6px + var(--app-safe-area-top, 0px)); min-height: 44px; }`}
-`;
 const Quiet = styled(BaseButton)`display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ui-control-height); padding: 6px 0; background: transparent; color: var(--color-text-muted); font-size: var(--ui-body-size); &:disabled { opacity: .5; } &:focus-visible { outline: 2px solid var(--color-brand-700); outline-offset: 3px; }`;
 const PdfHeading = styled.h1`${screenTitleStyles}`;
 const PdfSaveButton = styled(PrimaryButton)`${readerActionButtonStyles}`;
 const PdfNote = styled.p`${captionStyles} margin: 0 0 12px;`;
-const Body = styled.div<{ $reading: boolean; $creating?: boolean; $pdf?: boolean }>`flex: 1; min-height: 0; overflow-y: auto; padding: ${({ $reading, $creating }) => $reading ? "12px calc(var(--reader-outside-inset) + var(--app-safe-area-right, 0px)) 12px calc(var(--reader-outside-inset) + var(--app-safe-area-left, 0px))" : $creating ? "22px var(--screen-padding-right) 20px var(--screen-padding-left)" : "22px var(--screen-padding-right) 28px var(--screen-padding-left)"}; ${({ $reading }) => $reading && "display: flex; flex-direction: column;"} overscroll-behavior: contain; &:has([data-order-editor]) { overflow-anchor: none; } h1 { ${screenTitleStyles} margin: 8px 0 12px; } > p { ${bodyCopyStyles} color: var(--color-text-muted); white-space: pre-line; } .hint { ${captionStyles} }
-  ${({ $pdf }) => $pdf && `padding-top: 12px; > p { font-size: var(--ui-caption-size); line-height: 1.6; }`}
-  ${({ $reading }) => $reading && `
-    --reader-outside-inset: 36px;
-    @container app-viewport (max-width: 340px) { --reader-outside-inset: 28px; }
-  `}
-  ${({ $creating }) => $creating && `@container app-viewport (max-height: 719px) { padding: 10px var(--screen-padding-right) 12px var(--screen-padding-left); }`}
-`;
 const CoverPreview = styled(HarumadiSettingsCover)`width: 126px; min-width: 0; margin: 24px auto 28px; border-radius: 2px 5px 5px 2px; box-shadow: 3px 3px 0 #dce3d6, 5px 12px 18px #1b222a12; > span { border-radius: inherit; overflow: hidden; }`;
 const Label = styled.label`display: block; font-size: 14px; font-weight: 600; margin-bottom: 9px;`;
 const TitleInput = styled.input`${inputControlStyles}`;
@@ -457,6 +442,5 @@ const NameField = styled.div<{ $creating: boolean }>`
 const Footer = styled.footer<{ $creating?: boolean }>`flex: none; padding: 12px var(--screen-padding-right) calc(16px + var(--app-safe-area-bottom, 0px)) var(--screen-padding-left); border-top: 1px solid var(--color-border); background: var(--color-surface); > button { width: 100%; }
   ${({ $creating }) => $creating && `@container app-viewport (max-height: 719px) { padding: 8px var(--screen-padding-right) calc(12px + var(--app-safe-area-bottom, 0px)) var(--screen-padding-left); }`}
 `;
-const ReaderTools = styled.nav`display: flex; flex: none; flex-wrap: wrap; gap: 10px; padding: 12px calc(16px + var(--app-safe-area-right, 0px)) calc(16px + var(--app-safe-area-bottom, 0px)) calc(16px + var(--app-safe-area-left, 0px)); > button { flex: 1 1 auto; min-width: 0; } svg { flex: none; }`;
 const WriteButton = styled(PrimaryButton)`${readerActionButtonStyles}`;
 const ErrorMessage = styled.div`padding: 12px; font-size: 14px; line-height: 1.7; color: #b42318; background: white; border-radius: 8px; margin-top: 12px; > button { display: block; }`;

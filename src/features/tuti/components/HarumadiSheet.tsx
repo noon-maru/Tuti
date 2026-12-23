@@ -13,10 +13,10 @@ import { getHarumadiPaperPalette, type HarumadiPaperColor } from "@/shared/harum
 import { WELCOME_EXAMPLES } from "@/shared/tuti/welcomeHarumadi";
 
 /** 인쇄 예시의 지면 기하는 공유하되 실제 읽기의 글자·배치는 화면용 규칙을 쓴다. */
-export function HarumadiPageSheet({ page, coverStyle, paperColor = "white", number, compactCover = false, preview = false }: { page: HarumadiReaderPage; coverStyle: HarumadiPdfCoverStyle; paperColor?: HarumadiPaperColor; number: number; compactCover?: boolean; preview?: boolean }) {
+export function HarumadiPageSheet({ page, coverStyle, paperColor = "white", number, compactCover = false, preview = false, exampleAlt }: { page: HarumadiReaderPage; coverStyle: HarumadiPdfCoverStyle; paperColor?: HarumadiPaperColor; number: number; compactCover?: boolean; preview?: boolean; exampleAlt?: string }) {
   const palette = getHarumadiPdfCoverPalette(coverStyle);
   const paperStyle = { "--hm-paper-background": getHarumadiPaperPalette(paperColor).background } as React.CSSProperties;
-  const photo = page.image ? <Image src={page.image} alt="마디에 남긴 사진" fill unoptimized sizes="(max-width: 600px) 85vw, 400px" /> : null;
+  const photo = page.image && exampleAlt ? <SampleFrame><Image src={page.image} alt={exampleAlt} fill sizes="(max-width: 480px) 90vw, 420px" priority />{page.kind === "photo" && <Shade />}</SampleFrame> : page.image ? <Image src={page.image} alt="마디에 남긴 사진" fill unoptimized sizes="(max-width: 600px) 85vw, 400px" /> : null;
   const photoStyle = page.photoSize ? { width: pt(page.photoSize.width), height: pt(page.photoSize.height) } : undefined;
   if (page.kind === "cover" || page.kind === "back") return <Sheet $reading $compactCover={compactCover} data-harumadi-page={page.kind}
     data-cover-preview={compactCover ? coverStyle.endsWith("-image") ? "photo" : "plain" : undefined}>
@@ -26,11 +26,11 @@ export function HarumadiPageSheet({ page, coverStyle, paperColor = "white", numb
   </Sheet>;
   if (page.kind === "empty") return <Sheet $reading style={paperStyle} data-harumadi-page="empty"><TextPaper $cover={false}><TextFrame><TextTitle data-reader-text-title>첫 마디를 채워보세요</TextTitle><TextBody data-reader-text-body>사진 한 장, 짧은 이야기부터.</TextBody></TextFrame></TextPaper></Sheet>;
   if (page.kind === "photo-only") return <Sheet $reading style={paperStyle} data-harumadi-page="photo-only"><PhotoOnlyPaper $cover={false}>
-    <PhotoHeader date={page.date.replaceAll("-", ".")} place={page.place} height={page.headerHeight} /><PhotoOnlyBody><PhotoOnly style={photoStyle} $preview={preview}>{photo}</PhotoOnly></PhotoOnlyBody><Folio number={number} />
+    <PhotoHeader date={page.date.replaceAll("-", ".")} place={page.place} height={page.headerHeight} /><PhotoOnlyBody><PhotoOnly data-example-photo={exampleAlt ? "" : undefined} style={photoStyle} $preview={preview}>{photo}</PhotoOnly></PhotoOnlyBody><Folio number={number} />
   </PhotoOnlyPaper></Sheet>;
   if (page.kind === "photo") return <Sheet $reading style={paperStyle} data-harumadi-page="photo"><PhotoPaper $cover={false}>
-    <PhotoHeader date={page.date.replaceAll("-", ".")} place={page.place} height={page.headerHeight} /><Photo style={photoStyle} $preview={preview}>{photo}</Photo>
-    <Story style={{ marginTop: `${page.storyGap ?? readingLayout.photo.shortGap}px` }}>{page.title && <Title>{page.title}</Title>}<Body>{page.content}</Body></Story><Folio number={number} />
+    <PhotoHeader date={page.date.replaceAll("-", ".")} place={page.place} height={page.headerHeight} /><Photo data-example-photo={exampleAlt ? "" : undefined} style={photoStyle} $preview={preview}>{photo}</Photo>
+    <Story data-example-story={exampleAlt ? "" : undefined} style={{ marginTop: `${page.storyGap ?? readingLayout.photo.shortGap}px` }}>{page.title && <Title>{page.title}</Title>}<Body>{page.content}</Body></Story><Folio number={number} />
   </PhotoPaper></Sheet>;
   if (page.kind === "continuation") return <Sheet $reading style={paperStyle} data-harumadi-page="continuation"><LongPaper $cover={false}>
     <ContinuedHeader>
@@ -68,14 +68,14 @@ export function WelcomeHarumadiSample({ page, priority = false }: {
   if (!item.story) return <Sheet data-harumadi-pdf-sample="photo">
     <PhotoOnlyPaper $cover={false}>
       <PhotoHeader date={date} place={item.place} />
-      <PhotoOnlyBody><PhotoOnly><Image src={item.photo} alt={item.alt} fill sizes="(max-width: 600px) 80vw, 400px" priority={priority} /></PhotoOnly></PhotoOnlyBody>
+      <PhotoOnlyBody><PhotoOnly><Image src={item.photo} alt={item.alt} fill sizes="(max-width: 480px) 90vw, 420px" priority={priority} /></PhotoOnly></PhotoOnlyBody>
       <Folio number={item.page} />
     </PhotoOnlyPaper>
   </Sheet>;
   return <Sheet data-harumadi-pdf-sample="page">
     <PhotoPaper $cover={false}>
       <PhotoHeader date={date} place={item.place} />
-      <Photo $preview><Image src={item.photo} alt={item.alt} fill sizes="(max-width: 600px) 60vw, 320px" priority={priority} /></Photo>
+      <Photo $preview><Image src={item.photo} alt={item.alt} fill sizes="(max-width: 480px) 90vw, 420px" priority={priority} /></Photo>
       <Story data-example-story><Body>{item.story}</Body></Story>
       <Folio number={item.page} />
     </PhotoPaper>
@@ -83,7 +83,7 @@ export function WelcomeHarumadiSample({ page, priority = false }: {
 }
 
 function PhotoHeader({ date, place, height }: { date: string; place: string; height?: number }) {
-  return <PageHeader style={height === undefined ? undefined : { height }}><span>{date}</span>{place && <Place><PlaceMark aria-hidden="true" /><PlaceText title={place}>{place}</PlaceText></Place>}</PageHeader>;
+  return <PageHeader data-photo-header style={height === undefined ? undefined : { height }}><span>{date}</span>{place && <Place><PlaceMark aria-hidden="true" /><PlaceText title={place}>{place}</PlaceText></Place>}</PageHeader>;
 }
 
 // PDF 쪽번호와 동일한 좌표·기준선에 배치한다.
@@ -155,12 +155,20 @@ const Photo = styled.span<{ $preview?: boolean }>`
   display: block; position: relative; margin-top: ${pt(layout.photo.lead)};
   width: 100%; height: ${pt(layout.photo.imageHeight)}; border-radius: ${pt(layout.photo.imageRadius)}; overflow: hidden;
   margin-left: auto; margin-right: auto;
+  &[data-example-photo] { overflow: visible; }
   img { object-fit: ${({ $preview }) => $preview ? "cover" : "contain"}; }
+`;
+const SampleFrame = styled.span`
+  position: absolute; inset: 0; overflow: hidden; border-radius: inherit;
+`;
+const Shade = styled.span`
+  position: absolute; inset: 0; opacity: 0;
+  background: linear-gradient(transparent 38%, rgb(9 13 18 / 48%) 72%, rgb(9 13 18 / 80%));
 `;
 const PhotoOnlyPaper = styled(PhotoPaper)`display: flex; flex-direction: column;`;
 const PhotoOnlyBody = styled.span`display: flex; flex: 1; flex-direction: column; justify-content: center;`;
 const PhotoOnly = styled(Photo)`margin-top: 0; flex: none;`;
-const Story = styled.span`display: flex; flex-direction: var(--hm-story-direction, row); gap: var(--hm-copy-gap, 0px); justify-content: space-between; margin-top: ${pt(layout.photo.shortGap)};`;
+const Story = styled.span`&[data-example-story] > span { transform-origin: left top; } display: flex; flex-direction: var(--hm-story-direction, row); gap: var(--hm-copy-gap, 0px); justify-content: space-between; margin-top: ${pt(layout.photo.shortGap)};`;
 const Title = styled.span`
   box-sizing: border-box; width: var(--hm-copy-width, ${layout.photo.titleWidth}); padding-right: var(--hm-title-padding, ${pt(layout.photo.titlePaddingRight)});
   font-size: var(--hm-photo-title, ${pt(layout.photo.titleSize)}); font-weight: ${layout.photo.titleWeight}; line-height: var(--hm-title-line, ${layout.photo.titleLineHeight});

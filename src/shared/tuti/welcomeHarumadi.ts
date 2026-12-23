@@ -14,7 +14,15 @@ export const WELCOME_EXAMPLES = [
 export const WELCOME_HARUMADI_LAST_PAGE = 6;
 export const WELCOME_HARUMADI_PAGE_COUNT = WELCOME_HARUMADI_LAST_PAGE + 1;
 export type WelcomeHarumadiPage = 0 | typeof WELCOME_EXAMPLES[number]["page"] | typeof WELCOME_HARUMADI_LAST_PAGE;
-export type WelcomeHarumadiOrigin = { left: number; top: number; width: number; height: number };
+export type WelcomeHarumadiOrigin = {
+  left: number; top: number; width: number; height: number;
+  card?: {
+    page: WelcomeHarumadiPage;
+    radius: string;
+    date?: { left: number; top: number; text: string };
+    story?: { left: number; top: number; width: number; fontSize: number };
+  };
+};
 
 export function welcomeHarumadiNeighbor(page: WelcomeHarumadiPage, direction: -1 | 1): WelcomeHarumadiPage | null {
   const next = page + direction;

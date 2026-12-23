@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { welcomeEntries, welcomeBook, welcomePageForSheet } from "../src/shared/tuti/welcomeBook";
+import { buildHarumadiReaderPages } from "../src/shared/harumadi/readerPages";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { WELCOME_EXAMPLES, WELCOME_STORIES, parseWelcomeHarumadiPage, welcomeHarumadiPath, welcomeHarumadiTurn, welcomeHarumadiNeighbor, WELCOME_HARUMADI_LAST_PAGE, WELCOME_HARUMADI_PAGE_COUNT } from "../src/shared/tuti/welcomeHarumadi";
@@ -33,10 +35,9 @@ test("예시 화면의 DOM 속성과 클릭·레이어 선택자는 소문자 da
   assert.match(sample, /data-harumadi-pdf-sample=/);
   assert.match(screen, /event.currentTarget.getBoundingClientRect\(\)/);
   assert.match(screen, /current.page\);/);
-  assert.match(preview, /data-harumadi-pdf-edge="previous"/);
-  assert.match(preview, /\[data-harumadi-pdf-edge="previous"\]/);
-  assert.match(preview, /data-harumadi-pdf-edge="next"/);
-  assert.match(preview, /\[data-harumadi-pdf-edge="next"\]/);
+  assert.match(preview, /<HarumadiPageViewer book=\{welcomeBook\}/);
+  assert.match(preview, /components\/HarumadiReaderLayout/);
+  assert.doesNotMatch(preview, /ownerId=|onEditEntry=|<PageEdge/);
 });
 
 test("엔트리는 짧은 소개·예시·첫 마디 행동에 집중하고 이용 방법은 예시 끝에 둔다", () => {
@@ -74,7 +75,7 @@ test("사진 전용 예시는 실제 PDF처럼 날짜·장소·쪽번호와 고�
   assert.match(sample, /img \{ object-fit: cover; \}/);
   assert.doesNotMatch(photo, /<Story|<Title|<Body/);
   const preview = readFileSync("src/features/tuti/screens/onboarding/WelcomeHarumadiPreview.tsx", "utf8");
-  assert.match(preview, /page === 0 \? "cover" : page/);
+  assert.doesNotMatch(preview, /WelcomeHarumadiSample/);
 });
 
 test("예시는 독립 경로에서 쪽 이동은 replace, 닫기는 실제 히스토리 back을 사용한다", () => {
@@ -82,7 +83,7 @@ test("예시는 독립 경로에서 쪽 이동은 replace, 닫기는 실제 히�
   const entry = readFileSync("src/features/tuti/flows/EntryFlow.tsx", "utf8");
   const home = readFileSync("src/features/tuti/flows/LibraryHomeFlow.tsx", "utf8");
   assert.match(readFileSync("src/app/(tuti)/harumadi/example/page.tsx", "utf8"), /<HarumadiExampleFlow/);
-  assert.match(flow, /onPageChange=\{next => router.replace\(welcomeHarumadiPath/);
+  assert.match(flow, /window.history.replaceState\(null, "", welcomeHarumadiPath/);
   assert.match(flow, /window.history.length > 1\) router.back\(\)/);
   assert.match(flow, /else router.replace\(beforeConsent \? "\/entry" : "\/"\)/);
   assert.doesNotMatch(flow, /router.replace\("\/entry"\)/);
@@ -133,5 +134,24 @@ test("이전·다음 쪽은 같은 축·각도·시간을 쓰며 프레임과 �
     });
     assert.equal(forward.easing, "cubic-bezier(0.4, 0, 0.2, 1)");
     assert.equal(backward.easing, "cubic-bezier(0.8, 0, 0.6, 1)");
+  }
+});
+
+test("작은 화면에서 지면이 나뉘어도 카드와 예시 주소가 같은 마디를 가리킨다", () => {
+  for (const width of [180, 220, 264, 318, 420]) {
+    const pages = buildHarumadiReaderPages(welcomeBook, welcomeEntries, width);
+    assert.equal(welcomePageForSheet(pages[0]), 0);
+    assert.equal(welcomePageForSheet(pages.at(-1)!), WELCOME_HARUMADI_LAST_PAGE);
+    assert.equal(pages[0].kind, "cover");
+    assert.equal(pages.at(-1)?.kind, "back");
+    for (const item of WELCOME_EXAMPLES) {
+      const parts = pages.filter(sheet => welcomePageForSheet(sheet) === item.page);
+      const page = parts[0];
+      assert.equal(page.kind, item.story ? "photo" : "photo-only");
+      assert.equal(parts.map(part => part.content).join(""), item.story ?? "");
+      assert.equal(page.image, item.photo);
+      assert.equal(page.place, item.place);
+      assert.equal(page.date, "2026-06-" + item.day);
+    }
   }
 });

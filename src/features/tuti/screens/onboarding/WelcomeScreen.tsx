@@ -80,6 +80,7 @@ export function WelcomeScreen({ onRecord, onExplore, guideStep, onGuideNext, onG
 }
 
 const tapSlop = 12;
+const mouseReleaseSlop = 6;
 
 function cardPull(dy: number, limit: number) {
   const free = Math.min(80, limit);
@@ -93,8 +94,10 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
   const [index, setIndex] = useState(0);
   const start = useRef<{
     id: number; x: number; y: number; limit: number; vertical: boolean;
+    mousePeak: number;
   } | null>(null);
   const swiped = useRef(false);
+  const tapDirection = useRef<1 | -1 | null>(null);
   const wheelReadyAt = useRef(0);
   const current = examples[index];
   function turn(direction: 1 | -1) {
@@ -123,11 +126,14 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0 || start.current) return;
         start.current = {
-          id: event.pointerId, vertical: false,
+          id: event.pointerId, vertical: false, mousePeak: 0,
           x: event.clientX, y: event.clientY,
           limit: event.currentTarget.clientHeight * .5,
         };
         swiped.current = false;
+        // Pointer capture retargets the click to the stack, so remember the exposed card now.
+        const depth = Number((event.target as Element).closest("[data-depth]")?.getAttribute("data-depth"));
+        tapDirection.current = depth > 0 ? (depth <= examples.length / 2 ? 1 : -1) : null;
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={event => {
@@ -135,6 +141,20 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
         if (start.current?.id !== event.pointerId) return;
         const { x, y, limit } = start.current;
         const dy = event.clientY - y;
+        if (event.pointerType === "mouse") {
+          // A quick flick can peak between two rendered frames.
+          const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
+          for (const point of [...samples, event.nativeEvent]) {
+            const offset = point.clientY - y;
+            if (Math.abs(offset) <= mouseReleaseSlop || offset * start.current.mousePeak < 0) {
+              start.current.mousePeak = 0;
+            }
+            if (Math.abs(offset) > tapSlop && Math.abs(offset) > Math.abs(point.clientX - x)) {
+              swiped.current = true;
+              if (Math.abs(offset) > Math.abs(start.current.mousePeak)) start.current.mousePeak = offset;
+            }
+          }
+        }
         if (Math.hypot(event.clientX - x, dy) > tapSlop) swiped.current = true;
         if (!stack.dataset.dragging && (Math.abs(dy) < 4 || Math.abs(dy) <= Math.abs(event.clientX - x))) return;
         if (Math.abs(dy) <= tapSlop) start.current.vertical = false;
@@ -156,14 +176,33 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
         const vertical = event.clientY - start.current.y;
         const distance = Math.abs(vertical);
         const verticalDrag = start.current.vertical || distance > Math.abs(horizontal);
+        const peak = start.current.mousePeak;
+        const mouseFlick = event.pointerType === "mouse" && peak * vertical > 0
+          && distance > mouseReleaseSlop && distance >= Math.abs(peak) / 2;
         endDrag(event.currentTarget);
         swiped.current ||= Math.hypot(horizontal, vertical) > tapSlop;
-        if (verticalDrag && distance > tapSlop) turn(vertical > 0 ? 1 : -1);
+        if (mouseFlick || (verticalDrag && distance > tapSlop)) turn(vertical > 0 ? 1 : -1);
       }}
       onClick={event => {
         if (event.detail && swiped.current) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        onOpen({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }, current.page);
+        if (event.detail && tapDirection.current) {
+          turn(tapDirection.current);
+          return;
+        }
+        const card = event.currentTarget.querySelector<HTMLElement>('[data-depth="0"]');
+        const rect = card?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
+        const date = card?.querySelector<HTMLElement>("[data-card-date]");
+        const story = card?.querySelector<HTMLElement>("[data-card-story]");
+        const dateBox = date?.getBoundingClientRect();
+        const storyBox = story?.getBoundingClientRect();
+        onOpen({
+          left: rect.left, top: rect.top, width: rect.width, height: rect.height,
+          card: card && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? {
+            page: current.page, radius: getComputedStyle(card).borderRadius,
+            date: dateBox?.height ? { left: dateBox.left, top: dateBox.top, text: date?.innerText ?? "" } : undefined,
+            story: story && storyBox ? { left: storyBox.left, top: storyBox.top, width: storyBox.width, fontSize: parseFloat(getComputedStyle(story).fontSize) } : undefined,
+          } : undefined,
+        }, current.page);
       }}>
       {examples.map((item, position) => (
         <Moment key={item.page} aria-hidden={position !== index}
@@ -171,7 +210,8 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
           {item.photo && <Image src={item.photo} alt={item.alt} fill sizes="(max-width: 480px) 90vw, 420px"
             priority={position === 0} draggable={false} />}
           <Caption data-photo={item.photo ? "" : undefined} data-story={item.story ? "" : undefined}>
-            <span>6월 {item.day}일</span>{item.story}
+            <span data-card-date>6월 {item.day}일</span>
+            {item.story && <span data-card-story>{item.story}</span>}
           </Caption>
         </Moment>
       ))}
@@ -270,10 +310,11 @@ const Caption = styled.span`
   font-size: clamp(16px, 5cqw, 22px); line-height: 1.5;
   font-family: var(--font-emotional); font-weight: 600;
   color: var(--color-text);
-  span { font: 400 13px/1.5 var(--font-sans); margin-bottom: 8px; }
+  [data-card-date] { font: 400 13px/1.5 var(--font-sans); margin-bottom: 8px; }
+  [data-card-story] { align-self: flex-start; }
   @container (max-height: 260px) {
     font-size: 13px; padding: 6%;
-    span { display: none; }
+    [data-card-date] { display: none; }
   }
   &[data-photo] {
     justify-content: flex-end; color: white;

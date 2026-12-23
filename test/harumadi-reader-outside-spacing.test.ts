@@ -52,7 +52,7 @@ test("작은 화면·늘어난 버튼·공동작성 서명을 회수한 높이�
 });
 
 test("바깥 패딩만 늘리고 안전 영역·조작부·공유 서명과 페이지 전환 경로를 유지한다", () => {
-  const flow = readFileSync("src/features/tuti/flows/HarumadiFlow.tsx", "utf8");
+  const flow = readFileSync("src/features/tuti/flows/HarumadiFlow.tsx", "utf8") + readFileSync("src/features/tuti/components/HarumadiReaderLayout.tsx", "utf8");
   const viewer = readFileSync("src/features/tuti/components/HarumadiPageViewer.tsx", "utf8");
   assert.match(flow, /--reader-outside-inset: 36px/);
   assert.match(flow, /max-width: 340px.*--reader-outside-inset: 28px/);

@@ -15,7 +15,14 @@ import type { TutiJournalEntry } from "@/shared/api/journal";
 import { readerGroupGeometry, type ReaderTextMeasure } from "@/shared/harumadi/readerText";
 import { harumadiReadingPositions, readingIndex, readingPosition, type ReadingPosition } from "@/lib/harumadiReadingPosition";
 
-export function HarumadiPageViewer({ book, entries, onClose, closing = false, ownerId, onEditEntry, onEndChange, focusEntryId }: { book: Harumadi; entries: TutiJournalEntry[]; onClose: () => void; closing?: boolean; ownerId?: string; onEditEntry?: (entryId: string) => void; onEndChange?: (ended: boolean) => void; focusEntryId?: string | null }) {
+export function HarumadiPageViewer({ book, entries, onClose, closing = false, ownerId, onEditEntry, onEndChange, focusEntryId, initialIndex = 1, onTurn, onOpenSheet, imageAlt }: {
+  initialIndex?: number | "end";
+  onTurn?: (page: HarumadiReaderPage) => void;
+  onOpenSheet?: (paper: HTMLDivElement) => (() => void) | undefined;
+  imageAlt?: (image: string | null) => string | undefined;
+  book: Harumadi; entries: TutiJournalEntry[]; onClose: () => void; closing?: boolean; ownerId?: string; onEditEntry?: (entryId: string) => void; onEndChange?: (ended: boolean) => void; focusEntryId?: string | null }) {
+  const paper = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const reader = useRef<HTMLDivElement>(null), navigation = useRef<HTMLElement>(null);
   const [measureText, setMeasureText] = useState<ReaderTextMeasure>();
@@ -27,6 +34,7 @@ export function HarumadiPageViewer({ book, entries, onClose, closing = false, ow
     if (!node || !controls) return;
     const measure = () => {
       if (!node.clientWidth || !node.clientHeight) return;
+      setMeasured(true);
       const gap = parseFloat(getComputedStyle(node).rowGap) || HARUMADI_READING_LAYOUT.viewer.gap;
       const next = readerGroupGeometry(node.clientWidth, node.clientHeight, captionSpace, controls.offsetHeight, gap);
       setGeometry(value => value.pageWidth === next.pageWidth && Math.abs(value.stageHeight - next.stageHeight) < .5 && Math.abs(value.minimumHeight - next.minimumHeight) < .5 ? value : next);
@@ -36,6 +44,9 @@ export function HarumadiPageViewer({ book, entries, onClose, closing = false, ow
     const observer = new ResizeObserver(measure); observer.observe(node); observer.observe(controls);
     return () => observer.disconnect();
   }, [captionSpace]);
+  useLayoutEffect(() => {
+    if (measured && paper.current) return onOpenSheet?.(paper.current);
+  }, [measured, onOpenSheet]);
   useEffect(() => {
     const node = stage.current, context = document.createElement("canvas").getContext("2d");
     if (!node || !context) return;
@@ -57,7 +68,7 @@ export function HarumadiPageViewer({ book, entries, onClose, closing = false, ow
   }, []);
   const pages = useMemo(() => buildHarumadiReaderPages(book, entries, pageWidth, measureText), [book, entries, pageWidth, measureText]);
   // 책장에서 표지를 이미 열었으므로 첫 지면부터 보여준다. 이전 쪽으로 표지를 볼 수 있다.
-  const [index, setIndex] = useState<number | "end">(1);
+  const [index, setIndex] = useState<number | "end">(initialIndex);
   const requestedPosition = focusEntryId && entries.some(entry => entry.id === focusEntryId) ? { entryId: focusEntryId, part: 0 } : null;
   const hasRequestedPosition = Boolean(requestedPosition);
   const [position, setPosition] = useState<ReadingPosition | null>(requestedPosition);
@@ -83,6 +94,7 @@ export function HarumadiPageViewer({ book, entries, onClose, closing = false, ow
     if (locked.current || closing || next < 0 || next === current) return;
     if (next >= pages.length) { onClose(); return; }
     interacted.current = true;
+    onTurn?.(pages[next]);
     const nextPosition = readingPosition(pages, next);
     setPosition(nextPosition);
     if (ownerId && (nextPosition || next === 0)) void harumadiReadingPositions.save(ownerId, book.id, nextPosition);
@@ -115,8 +127,8 @@ export function HarumadiPageViewer({ book, entries, onClose, closing = false, ow
         if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) { skipClick.current = true; turn(current + (dx < 0 ? 1 : -1)); }
       }}>
       <Page ref={sheet} $captionSpace={captionSpace} $front={Boolean(retained && current < retained.index)} aria-label={current === 0 ? "하루마디 표지" : `${current}쪽`}>
-        <Paper data-first-madi-read-target={focusEntryId && pages[current].entryId === focusEntryId ? focusEntryId : undefined}>
-        <HarumadiPageSheet page={pages[current]} coverStyle={book.coverStyle} paperColor={book.paperColor} number={current} />
+        <Paper ref={paper} data-first-madi-read-target={focusEntryId && pages[current].entryId === focusEntryId ? focusEntryId : undefined}>
+        <HarumadiPageSheet page={pages[current]} exampleAlt={imageAlt?.(pages[current].image)} coverStyle={book.coverStyle} paperColor={book.paperColor} number={current} />
         <Edge type="button" $side="left" aria-label="왼쪽 영역을 눌러 이전 쪽" disabled={closing || current === 0 || Boolean(retained)} onClick={() => edge(-1)} />
         <Edge type="button" $side="right" aria-label={lastPage ? "오른쪽 영역을 눌러 덮기" : "오른쪽 영역을 눌러 다음 쪽"} disabled={closing || Boolean(retained)} onClick={() => edge(1)} />
         </Paper>
@@ -124,7 +136,7 @@ export function HarumadiPageViewer({ book, entries, onClose, closing = false, ow
       </Page>
       {retained && <Page ref={old} $captionSpace={captionSpace} $front={retained.index < current} aria-hidden="true" inert data-retained-page>
         <Paper>
-        <HarumadiPageSheet page={retained.page} coverStyle={book.coverStyle} paperColor={book.paperColor} number={retained.index} />
+        <HarumadiPageSheet page={retained.page} exampleAlt={imageAlt?.(retained.page.image)} coverStyle={book.coverStyle} paperColor={book.paperColor} number={retained.index} />
         </Paper>
         <HarumadiByline shared={book.shared} authorName={harumadiPageAuthor(book.shared, retained.page)} />
       </Page>}

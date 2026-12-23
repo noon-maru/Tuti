@@ -61,11 +61,15 @@ test("동의 전 예시의 작성은 동의 화면으로 보내고 활동 계측
     "@/lib/productInteraction": { recordProductInteraction: async () => { events.push("activity"); } },
     "@/lib/loginContinuation": { consentEntryPath },
     "@/shared/tuti/welcomeGuide": guide,
-  }, { window: { history: { length: 1 } } });
+  }, { window: { history: { length: 1, replaceState: (_data: null, _title: string, url: string) => paths.push(url) } } });
   const screen = page.render({ beforeConsent: true });
   (screen.props.onRecord as () => void)(); (screen.props.onClose as () => void)();
   assert.equal(paths[0], consentEntryPath(guide.welcomeMadiCreatePath(example.welcomeHarumadiPath(2))));
   assert.equal(paths[1], "/entry"); assert.deepEqual(events, []);
+  (screen.props.onPageChange as (page: number) => void)(4);
+  (screen.props.onRecord as () => void)();
+  assert.equal(paths[2], example.welcomeHarumadiPath(4));
+  assert.equal(paths[3], consentEntryPath(guide.welcomeMadiCreatePath(example.welcomeHarumadiPath(4))));
   page.dispose();
 });
 
