@@ -3,7 +3,7 @@
 import styled from "@emotion/styled";
 import { useState } from "react";
 import { BaseButton, PrimaryButton } from "@/features/tuti/components/buttons";
-import { ShareDialogFrame } from "@/features/tuti/components/ShareDialogFrame";
+import { ShareDialogFrame, SharePreview } from "@/features/tuti/components/ShareDialogFrame";
 import { getPlaceDisplayPhrase } from "@/features/tuti/lib/placeDisplayCopy";
 import { getPublicPlaceUrl } from "@/features/tuti/lib/placeShare";
 import type { TutiPlace } from "@/lib/recommendations";
@@ -94,7 +94,7 @@ export function PlaceShareDialog({
   );
 }
 
-const PlacePreview = styled.div<{ $image: string }>`
+const PlacePreview = styled(SharePreview)<{ $image: string }>`
   position: relative;
   width: min(100%, 320px);
   min-height: 300px;

@@ -319,7 +319,9 @@ function HarumadiEditor({ owner, initial, read, immediatePage, verified, refresh
       {harumadi && mode === "pages" && <HeaderTools>
         {harumadi.shared && <Quiet type="button" disabled={busy || readOnly} onClick={() => setMode("comments")}><MessageCircle size={17} aria-hidden="true" />댓글·답글</Quiet>}
         {readOnly ? <Quiet type="button" disabled={refreshing || busy} onClick={onRefresh}>최신 내용 확인</Quiet> : <ReaderMenu label="하루마디 관리" disabled={busy || readOnly} triggerContent={<><Settings2 size={17} aria-hidden="true" />관리</>}
-          items={[{ label: "다음에 보낼 하루 찾아보기", onSelect: () => router.push(`/explore?${new URLSearchParams({ harumadiId: harumadi.id, ownerId: owner })}`) }, ...readerManagementActions(harumadi.role, chosen.length).map(({ action, label }) => ({ label, onSelect: () => {
+          items={[
+            ...(harumadi.togetherEnabled ? [{ label: harumadi.shared ? "함께 채우기 관리" : "함께 채우기 시작", onSelect: () => setMode("together") }] : []),
+            { label: "다음에 보낼 하루 찾아보기", onSelect: () => router.push(`/explore?${new URLSearchParams({ harumadiId: harumadi.id, ownerId: owner })}`) }, ...readerManagementActions(harumadi.role, chosen.length).map(({ action, label }) => ({ label, onSelect: () => {
             if (busy || readOnly) return;
             if (action === "selection") { selectRecords(); return; }
             if (action === "pdf") { openPdf(); return; }

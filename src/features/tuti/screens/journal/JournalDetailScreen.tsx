@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { BackButton } from "@/features/tuti/components/buttons";
 import { ContextMenu } from "@/features/tuti/components/ContextMenu";
 import { JournalShareDialog } from "@/features/tuti/components/JournalShareDialog";
+import { ShareTrigger } from "@/features/tuti/components/ShareDialogFrame";
 import { JournalLocationLabel } from "@/features/tuti/components/JournalLocationLabel";
 import {
   useJournalEntryTransition,
@@ -76,6 +77,7 @@ export function JournalDetailScreen({
           onClick={returnToJournal}
         />
         <h1>{formatJournalDateLong(entry.visitedAt)}</h1>
+        <ShareTrigger subject="마디" onOpen={() => setShareOpen(true)} />
         <ContextMenu
           label={`${entry.title.trim() || "남겨둔 이야기"} 마디 메뉴`}
           items={[
@@ -86,10 +88,6 @@ export function JournalDetailScreen({
             {
               label: "수정하기",
               onSelect: onEdit,
-            },
-            {
-              label: "마디 공유하기",
-              onSelect: () => setShareOpen(true),
             },
             {
               label: "삭제하기",
@@ -215,6 +213,11 @@ const Header = styled.header<{ $hidden?: boolean }>`
   min-height: var(--space-9);
   display: grid;
   grid-template-columns: var(--space-11) 1fr var(--space-11);
+  &:has([aria-haspopup="dialog"]) {
+    grid-template-columns: 44px minmax(0, 1fr) auto 44px;
+    gap: 2px;
+    h1 { text-align: left; font-size: clamp(16px, 5cqw, 20px); }
+  }
   align-items: center;
   gap: var(--space-2);
   opacity: ${({ $hidden = false }) => ($hidden ? 0 : 1)};

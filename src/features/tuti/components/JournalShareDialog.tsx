@@ -12,7 +12,7 @@ import {
 import { BaseButton, PrimaryButton } from "@/features/tuti/components/buttons";
 import { JournalLocationLabel } from "@/features/tuti/components/JournalLocationLabel";
 import { JournalPublicationConsentDialog } from "@/features/tuti/components/JournalPublicationConsentDialog";
-import { ShareDialogFrame } from "@/features/tuti/components/ShareDialogFrame";
+import { ShareDialogFrame, SharePreview } from "@/features/tuti/components/ShareDialogFrame";
 import {
   createJournalShareFilename,
   downloadJournalPng,
@@ -72,7 +72,7 @@ export function JournalShareDialog({
     "creating" | "ready" | "sharing" | "error"
   >("creating");
   const [message, setMessage] = useState(
-    "공유 이미지 추적 번호를 준비하고 있어요.",
+    "공유 이미지를 준비하고 있어요.",
   );
   const [publicationConsentOpen, setPublicationConsentOpen] = useState(false);
   const nativePlatform = isNativeSharePlatform();
@@ -212,7 +212,9 @@ export function JournalShareDialog({
         if (cancelled) return;
         setPng(tracedImage);
         setStatus("ready");
-        setMessage("공유할 PNG 이미지가 준비됐어요.");
+        const excerpts = cardRef.current?.querySelectorAll<HTMLElement>("[data-share-excerpt]") ?? [];
+        const clipped = Array.from(excerpts).some(node => node.scrollHeight > node.clientHeight + 1);
+        setMessage(clipped ? "긴 글은 미리보기에 보이는 부분만 이미지에 담겨요." : "공유할 이미지가 준비됐어요.");
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -239,7 +241,7 @@ export function JournalShareDialog({
       const result = await shareJournalPng(png, entry);
 
       if (result === "downloaded") {
-        setMessage("공유를 지원하지 않아 PNG로 저장했어요.");
+        setMessage("공유를 지원하지 않아 이미지로 저장했어요.");
       } else if (result === "cancelled") {
         setMessage("공유를 취소했어요.");
       } else {
@@ -289,7 +291,7 @@ export function JournalShareDialog({
               disabled={!png || status === "sharing"}
               onClick={() => void shareImage()}
             >
-              {status === "sharing" ? "공유하는 중" : "PNG 공유하기"}
+              {status === "sharing" ? "공유하는 중" : "이미지 공유하기"}
             </ShareButton>
             {!nativePlatform && (
               <DownloadButton
@@ -301,10 +303,10 @@ export function JournalShareDialog({
                     png,
                     createJournalShareFilename(entry),
                   );
-                  setMessage("PNG 이미지를 저장했어요.");
+                  setMessage("이미지를 저장했어요.");
                 }}
               >
-                PNG 저장하기
+                이미지 저장
               </DownloadButton>
             )}
           </Actions>
@@ -364,55 +366,29 @@ export function JournalShareDialog({
   );
 }
 
-function JournalShareCard({
-  cardRef,
-  entry,
-  imageUrl,
-  traceCode,
-}: {
+export function JournalShareCard({ cardRef, entry, imageUrl, traceCode }: {
   cardRef: Ref<HTMLDivElement>;
   entry: TutiJournalEntry;
   imageUrl: string | null;
   traceCode?: string;
 }) {
+  const hasText = Boolean(entry.title.trim() || entry.content.trim());
+  const place = entry.placeName.trim();
   return (
     <ShareCard ref={cardRef}>
-      <ShareSurface>
-        <SharePhoto>
-          {imageUrl && (
-            <PhotoImage
-              src={imageUrl}
-              alt=""
-              data-share-photo
-              draggable="false"
-            />
-          )}
-          <PhotoShade />
-          <PhotoCopy>
-            <time>{formatShareDate(entry.visitedAt)}</time>
-            <h3>{entry.title || "남겨둔 공간"}</h3>
-          </PhotoCopy>
-        </SharePhoto>
-
-        <ShareBody>
-          <ShareLocation placeName={entry.placeName} />
-          <ShareDescription>
-            {entry.content || "오늘의 공기를 이곳에 남겨두었어요."}
-          </ShareDescription>
-          <ShareFooter>
-            <ShareFooterCopy>
-              <span>오늘 가능한 만큼만, 잠깐 다른 공기로.</span>
-              {traceCode && (
-                <TraceCode>Tuti trace · {traceCode}</TraceCode>
-              )}
-            </ShareFooterCopy>
-            <BrandLogo
-              src="/brand/tuti-symbol.svg"
-              alt="Tuti"
-            />
-          </ShareFooter>
-        </ShareBody>
-      </ShareSurface>
+      <ShareMeta>
+        <time>{formatShareDate(entry.visitedAt)}</time>
+        {place && place !== "남긴 공간" && <ShareLocation placeName={place} />}
+      </ShareMeta>
+      {imageUrl && <PhotoImage $solo={!hasText} src={imageUrl} alt="" data-share-photo draggable="false" />}
+      {hasText && <ShareBody $withPhoto={Boolean(imageUrl)}>
+        {entry.title.trim() && <h3 data-share-excerpt>{entry.title}</h3>}
+        {entry.content.trim() && <p data-share-excerpt>{entry.content}</p>}
+      </ShareBody>}
+      <ShareFooter>
+        {traceCode && <TraceCode>Tuti trace · {traceCode}</TraceCode>}
+        <BrandLogo src="/brand/tuti-symbol.svg" alt="Tuti" />
+      </ShareFooter>
     </ShareCard>
   );
 }
@@ -468,7 +444,7 @@ function waitForPaint() {
   });
 }
 
-const Preview = styled.div`
+const Preview = styled(SharePreview)`
   position: relative;
   width: min(100%, 320px);
   align-self: center;
@@ -581,135 +557,74 @@ const UnpublishButton = styled(LinkUtilityButton)`
 `;
 
 const ShareCard = styled.div`
+  box-sizing: border-box;
   width: ${SHARE_WIDTH}px;
   height: ${SHARE_HEIGHT}px;
   padding: 64px;
-  background:
-    radial-gradient(
-      circle at 100% 0%,
-      ${palette.secondary[300]} 0,
-      transparent 38%
-    ),
-    linear-gradient(145deg, ${palette.brand[300]}, ${palette.neutral[200]} 62%);
-  color: ${palette.neutral[1300]};
-  font-family: var(--font-sans);
-  font-synthesis: none;
-`;
-
-const ShareSurface = styled.div`
-  width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-rows: 700px minmax(0, 1fr);
-  overflow: hidden;
-  border: 1px solid rgb(0 0 0 / 0.06);
-  border-radius: 72px;
-  background: ${palette.neutral[100]};
-  box-shadow: 0 36px 80px rgb(0 0 0 / 0.18);
-`;
-
-const SharePhoto = styled.div`
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(
-      circle at 20% 18%,
-      ${palette.secondary[500]},
-      transparent 36%
-    ),
-    linear-gradient(145deg, ${palette.brand[500]}, ${palette.brand[700]});
-
-`;
-
-const PhotoImage = styled.img`
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-`;
-
-const PhotoShade = styled.div`
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to bottom,
-    transparent 38%,
-    rgb(0 0 0 / 0.16) 62%,
-    rgb(0 0 0 / 0.78) 100%
-  );
-`;
-
-const PhotoCopy = styled.div`
-  position: absolute;
-  right: 56px;
-  bottom: 52px;
-  left: 56px;
-  display: grid;
-  gap: 16px;
-  color: ${palette.neutral[100]};
-
-  time {
-    font-size: 28px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-  }
-
-  h3 {
-    overflow: hidden;
-    font-size: 54px;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: -0.015em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-`;
-
-const ShareBody = styled.div`
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 44px 52px 40px;
+  gap: 32px;
+  background: ${palette.neutral[100]};
+  color: ${palette.neutral[1300]};
+  font-family: var(--font-sans);
+`;
+
+const ShareMeta = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 36px;
+  color: ${palette.neutral[800]};
+  font-size: 36px;
+  time { flex: none; }
 `;
 
 const ShareLocation = styled(JournalLocationLabel)`
-  margin-bottom: 22px;
-  font-size: 23px;
-
-  > span:first-of-type {
-    width: 18px;
-    height: 22px;
-  }
+  margin: 0;
+  font-size: inherit;
+  > span:first-of-type { width: 26px; height: 32px; }
 `;
 
-const ShareDescription = styled.p`
-  display: -webkit-box;
-  margin-top: 34px;
-  overflow: hidden;
-  color: ${palette.neutral[1000]};
-  font-size: 29px;
-  line-height: 1.55;
-  letter-spacing: -0.015em;
-  white-space: pre-line;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+const PhotoImage = styled.img<{ $solo: boolean }>`
+  width: 100%;
+  min-height: 0;
+  flex: ${({ $solo }) => $solo ? "1 1 0" : "0 0 540px"};
+  object-fit: contain;
+  background: ${palette.neutral[200]};
+  border-radius: 32px;
+`;
+
+const ShareBody = styled.div<{ $withPhoto: boolean }>`
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  flex: 1;
+  min-height: 0;
+  h3, p {
+    margin: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  h3 {
+    font: 700 54px/1.35 var(--font-emotional);
+    -webkit-line-clamp: 2;
+  }
+  p {
+    font-size: ${({ $withPhoto }) => $withPhoto ? 40 : 46}px;
+    line-height: 1.6;
+    -webkit-line-clamp: ${({ $withPhoto }) => $withPhoto ? 4 : 10};
+  }
 `;
 
 const ShareFooter = styled.footer`
   display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 32px;
+  align-items: center;
   margin-top: auto;
-  color: ${palette.neutral[900]};
-  font-size: 20px;
-  letter-spacing: -0.01em;
-
-`;
-
-const ShareFooterCopy = styled.div`
-  display: grid;
-  gap: 10px;
+  img { margin-left: auto; }
 `;
 
 const TraceCode = styled.span`

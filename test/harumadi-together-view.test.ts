@@ -18,6 +18,16 @@ const props = { viewerId: "owner", bookTitle: "우리의 작은 하루", loading
 };
 const render = (data: HarumadiTogether, overrides: Partial<Parameters<typeof HarumadiTogetherView>[0]> = {}) => renderToStaticMarkup(createElement(HarumadiTogetherView, { ...props, data, ...overrides }));
 
+test("게스트는 초대 전 로그인하고 전송 취소 후에는 유효한 초대를 직접 관리한다", () => {
+  const guest = render(initial, { needsLogin: true });
+  assert.match(guest, /로그인하고 초대하기/);
+  assert.doesNotMatch(guest, /로그인 계정 확인|초대 링크 보내기/);
+  const retry = render(waiting, { reuseInvite: true });
+  assert.match(retry, /초대 링크 다시 보내기/);
+  assert.match(retry, /<details[^>]* open=""/);
+  assert.match(retry, /초대 1 취소/);
+});
+
 test("함께 채우기 셰브론은 공통 상단·좌우 여백과 작은 화면 안전 영역을 따른다", () => {
   const flow = readFileSync("src/features/tuti/flows/HarumadiFlow.tsx", "utf8");
   const readerLayout = readFileSync("src/features/tuti/components/HarumadiReaderLayout.tsx", "utf8");

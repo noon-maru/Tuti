@@ -1,10 +1,36 @@
 "use client";
 
 import styled from "@emotion/styled";
+import { keyframes } from "@emotion/react";
 import { useId, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Share2, X } from "lucide-react";
 import { BaseButton } from "@/features/tuti/components/buttons";
 import { AppDialogFrame } from "@/shared/ui/AppDialogFrame";
+
+export function ShareTrigger({ subject, onOpen }: { subject: "마디" | "장소"; onOpen: () => void }) {
+  return <Trigger type="button" aria-haspopup="dialog" aria-label={`${subject} 공유하기`} onClick={onOpen}>
+    <Share2 size={17} strokeWidth={1.7} aria-hidden="true" />공유
+  </Trigger>;
+}
+
+const Trigger = styled(BaseButton)`
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  min-height: 44px; gap: 6px; padding: 0 8px; border-radius: 12px;
+  background: transparent; color: var(--color-brand-1000); font-size: 14px; font-weight: 600;
+  &:hover, &:active { background: var(--color-brand-100); }
+  &:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+`;
+
+const revealPreview = keyframes`
+  from { opacity: .65; transform: translateY(6px) scale(.98); }
+  to { opacity: 1; transform: none; }
+`;
+
+export const SharePreview = styled.div`
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ${revealPreview} 240ms ease-out;
+  }
+`;
 
 export function ShareDialogFrame({ children, dismissEnabled = true, onClose, title }: {
   children: ReactNode; dismissEnabled?: boolean; onClose: () => void; title: string;

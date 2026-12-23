@@ -3,7 +3,7 @@ import { MADI_COMPOSE_COPY } from "@/shared/tuti/madiFields";
 
 import styled from "@emotion/styled";
 import { memo, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { ChevronLeft, ChevronRight, ChevronDown, MoreVertical } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, MoreVertical, UserPlus, Users } from "lucide-react";
 import type { Harumadi } from "@/shared/api/harumadi";
 import { carouselDragProgress, carouselDraggedPose, carouselGestureAxis, carouselIndex, carouselPreviewSize, carouselShouldWrite, carouselSwipeDirection, carouselTapDirection, carouselVisibleTapBounds, carouselWriteProgress } from "@/shared/harumadi/libraryCarousel";
 import { harumadiActions, type HarumadiOpeningMode } from "../navigation/harumadiActions";
@@ -187,7 +187,14 @@ export function HarumadiCarousel({ books, ownerId, initialBookId, firstMadiPrevi
       aria-description={MADI_COMPOSE_COPY.swipeBookHint} $active={writeProgress > 0} onClick={() => onCreateMadi(active.id)}><ChevronDown size={16} aria-hidden="true" />{MADI_COMPOSE_COPY.bookAction}</WriteHint>}
     <Caption><div aria-live="polite" aria-atomic="true"><strong>{active.title}</strong><p>{active.entryIds.length ? `마디 ${active.entryIds.length}개` : "첫 마디를 기다려요"}{active.shared ? ` · ${harumadiSharingLabel(active)}` : ""}</p>
       <HarumadiTitleHint book={active} />{active.role === "contributor" && <small>{active.ownerName}님의 하루마디</small>}</div>
-      <BookMenu label={`${harumadiAccessibleTitle(active)} 메뉴`} triggerContent={<MoreVertical size={22} />} items={harumadiActions(active).map(action => ({ label: action.label, singleLine: true, onSelect: () => openSelected(action.mode) }))} />
+      <BookTools>
+        {active.togetherEnabled && <TogetherShortcut type="button" disabled={busy} onClick={() => openSelected("together")}
+          aria-label={`${harumadiAccessibleTitle(active)} ${active.shared ? "함께 채우기 관리" : "함께 채우기 초대"}`}>
+          {active.shared ? <Users size={16} aria-hidden="true" /> : <UserPlus size={16} aria-hidden="true" />}
+          함께 채우기
+        </TogetherShortcut>}
+        <BookMenu label={`${harumadiAccessibleTitle(active)} 메뉴`} triggerContent={<MoreVertical size={22} />} items={harumadiActions(active).map(action => ({ label: action.label, singleLine: true, onSelect: () => openSelected(action.mode) }))} />
+      </BookTools>
     </Caption>
     <Controls aria-label="하루마디 넘기기">
       <Arrow type="button" aria-label="이전 하루마디" disabled={index === 0 || busy} onClick={() => void move(-1)}><ChevronLeft size={20} /></Arrow>
@@ -228,7 +235,15 @@ const WriteHint = styled(BaseButton)<{ $active: boolean }>`display: flex; align-
   &:focus-visible { outline: 2px solid var(--color-brand-700); outline-offset: 2px; }
   &:disabled { opacity: .4; }
 `;
-const Caption = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: start; gap: 8px; margin: 8px 12px 0; text-align: left; > div { min-width: 0; } strong { font-family: var(--font-emotional); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--font-size-300); font-weight: var(--ui-title-weight); line-height: 1.5; letter-spacing: var(--ui-title-tracking); } p { margin: 6px 0 0; color: var(--color-text-muted); font-size: var(--ui-caption-size); line-height: 1.6; } small { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: var(--ui-caption-size); }
+const Caption = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; margin: 8px 12px 0; text-align: left; > div { min-width: 0; } strong { font-family: var(--font-emotional); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--font-size-300); font-weight: var(--ui-title-weight); line-height: 1.5; letter-spacing: var(--ui-title-tracking); } p { margin: 6px 0 0; color: var(--color-text-muted); font-size: var(--ui-caption-size); line-height: 1.6; } small { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: var(--ui-caption-size); }
+`;
+const BookTools = styled.div`display: flex; align-items: center; justify-self: end;`;
+const TogetherShortcut = styled(BaseButton)`
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; padding: 0 6px; font-size: 13px; font-weight: 600; white-space: nowrap;
+  background: transparent; color: var(--color-brand-1000); border-radius: 12px;
+  &:hover, &:active { background: var(--color-brand-100); }
+  &:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
 `;
 const BookMenu = styled(ContextMenu)`flex: none; width: 44px; > button { ${quietIconButtonStyles} }`;
 const Controls = styled.nav`display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 24px; > span { min-width: 74px; text-align: center; font-size: 12px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }`;

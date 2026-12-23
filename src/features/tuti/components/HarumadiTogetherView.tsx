@@ -16,14 +16,14 @@ import { harumadiPeriodLabel, type HarumadiPeriod } from "@/shared/harumadi/peri
 type Props = {
   viewerId: string; bookTitle?: string; data?: HarumadiTogether;
   period?: HarumadiPeriod; onKeep?: () => void;
-  loading: boolean; error?: string; busy: boolean; notice: string; reuseInvite: boolean;
+  loading: boolean; error?: string; busy: boolean; notice: string; reuseInvite: boolean; needsLogin?: boolean;
   notification?: ReactNode; management?: ReactNode;
   onInvite: () => void; onRevoke: (id: string) => void;
   onConfirm: (action: TogetherConfirmationAction, target?: string) => void;
   onRetry: () => void; onAccount: () => void;
 };
 
-export function HarumadiTogetherView({ viewerId, bookTitle, period, onKeep, data, loading, error, busy, notice, reuseInvite,
+export function HarumadiTogetherView({ viewerId, bookTitle, period, onKeep, data, loading, error, busy, notice, reuseInvite, needsLogin,
   notification, management, onInvite, onRevoke, onConfirm, onRetry, onAccount,
 }: Props) {
   const phase = data ? harumadiTogetherPhase(data) : null;
@@ -43,18 +43,18 @@ export function HarumadiTogetherView({ viewerId, bookTitle, period, onKeep, data
           </InvitationCopy>
           {identity && <Creator><span>만든 사람</span><strong>{identity.name}</strong>{identity.showSelf && <Self>나</Self>}</Creator>}
           <ShareScope />
-          <InviteAction type="button" disabled={busy} onClick={onInvite}><UserPlus size={19} aria-hidden="true" />{reuseInvite ? "초대 링크 다시 보내기" : phase === "waiting" ? "한 명 더 초대하기" : "초대 링크 보내기"}</InviteAction>
+          <InviteAction type="button" disabled={busy} onClick={needsLogin ? onAccount : onInvite}><UserPlus size={19} aria-hidden="true" />{needsLogin ? "로그인하고 초대하기" : reuseInvite ? "초대 링크 다시 보내기" : phase === "waiting" ? "한 명 더 초대하기" : "초대 링크 보내기"}</InviteAction>
           <InviteHint />
         </Invitation> : <People aria-labelledby="together-people-title">
           <SectionHeading><h2 id="together-people-title">함께 채우는 사람</h2><span>{data.participants.length}명</span></SectionHeading>
           <HarumadiParticipantList participants={data.participants} viewerId={viewerId} canManage={data.owner} busy={busy} onRemove={id => onConfirm("remove-member", id)} />
           <ShareScope />
-          {data.owner && <><AddPerson type="button" disabled={busy} onClick={onInvite}><Plus size={18} aria-hidden="true" />{reuseInvite ? "초대 링크 다시 보내기" : "함께할 사람 추가"}</AddPerson><InviteHint /></>}
+          {data.owner && <><AddPerson type="button" disabled={busy} onClick={needsLogin ? onAccount : onInvite}><Plus size={18} aria-hidden="true" />{needsLogin ? "로그인하고 초대하기" : reuseInvite ? "초대 링크 다시 보내기" : "함께할 사람 추가"}</AddPerson><InviteHint /></>}
         </People>}
         {notice && <Notice role="status">{notice}</Notice>}
         {phase === "together" && onKeep && <KeepSection><h2>함께 모은 순간을 한 권으로</h2><p>지금 담긴 마디를 PDF로 남겨요.<br />원래 하루마디는 계속 채울 수 있어요.</p><PrimaryButton type="button" disabled={busy} onClick={onKeep}>한 권으로 남기기</PrimaryButton></KeepSection>}
         <Preferences>
-          {data.owner && data.invites.length > 0 && <Fold>
+          {data.owner && data.invites.length > 0 && <Fold open={reuseInvite || undefined}>
             <summary><span>보낸 초대 <Count>{data.invites.length}</Count></span><ChevronDown size={17} aria-hidden="true" /></summary>
             <InviteList aria-label="수락 대기 중인 초대">{data.invites.map((invite, index) => <li key={invite.id}>
               <div><strong>초대 {index + 1}</strong><small>{new Date(invite.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 만료 · 수락 대기</small></div>
@@ -67,7 +67,7 @@ export function HarumadiTogetherView({ viewerId, bookTitle, period, onKeep, data
         {data.owner && data.shared && <EndSection><Danger type="button" disabled={busy} onClick={() => onConfirm("end-together")}>함께 채우기 종료</Danger><p>초대와 참여를 모두 해제해요.<br />각자의 원본 마디와 저장한 PDF는 남아요.</p></EndSection>}
         {!data.owner && <EndSection><Danger type="button" disabled={busy} onClick={() => onConfirm("leave")}>함께 채우기 나가기</Danger><p>내 책장에서 이 하루마디가 사라져요.<br />내 원본 마디와 저장한 PDF는 남아요.</p></EndSection>}
       </>}
-    {ready && <AccountLink type="button" disabled={busy} onClick={onAccount}>로그인 계정 확인</AccountLink>}
+    {ready && !needsLogin && <AccountLink type="button" disabled={busy} onClick={onAccount}>로그인 계정 확인</AccountLink>}
   </Panel>;
 }
 

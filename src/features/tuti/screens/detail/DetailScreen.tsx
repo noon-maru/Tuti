@@ -19,6 +19,7 @@ import {
 import { BaseButton } from "@/features/tuti/components/buttons";
 import { ContextMenu } from "@/features/tuti/components/ContextMenu";
 import { PlaceShareDialog } from "@/features/tuti/components/PlaceShareDialog";
+import { ShareTrigger } from "@/features/tuti/components/ShareDialogFrame";
 import { PlaceDetailBody } from "./PlaceDetailBody";
 import { TutiPlaceIcon } from "@/features/tuti/components/TutiPlaceIcon";
 import { useDeferredAnimationStart } from "@/features/tuti/hooks/useDeferredAnimationStart";
@@ -722,7 +723,8 @@ export function DetailScreen({
                 <TutiPlaceIcon $size="small" aria-hidden="true" />
                 <span>{locationLabel ?? "오늘 고른 공간"}</span>
               </LocationLabel>
-              <ContextMenu
+              <ShareTrigger subject="장소" onOpen={() => setShareOpen(true)} />
+              {(onToggleSavedForLater || showBackMenuItem) && <ContextMenu
                 label={`${place.name} 메뉴`}
                 items={[
                   ...(onToggleSavedForLater
@@ -735,10 +737,6 @@ export function DetailScreen({
                         },
                       ]
                     : []),
-                  {
-                    label: "장소 공유하기",
-                    onSelect: () => setShareOpen(true),
-                  },
                   ...(showBackMenuItem
                     ? [
                         {
@@ -748,7 +746,7 @@ export function DetailScreen({
                       ]
                     : []),
                 ]}
-              />
+              />}
             </TopLine>
 
             <Heading $readingProgress={readingProgress}>
@@ -1246,6 +1244,7 @@ const TopLine = styled.div`
 `;
 
 const LocationLabel = styled.div`
+  flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
