@@ -5,6 +5,7 @@ import styled from "@emotion/styled";
 import { BookOpen, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { MadiCard, MadiCardCaption } from "@/features/tuti/components/MadiCard";
 import { MadiCardStack } from "@/features/tuti/components/MadiCardStack";
 import { TutiWordmark } from "@/features/tuti/components/TutiWordmark";
 import { palette } from "@/styles/tokens";
@@ -157,7 +158,7 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
     onMove={direction => setIndex(previous => (previous + direction + examples.length) % examples.length)}>
     {(position, active) => {
       const current = examples[position];
-      return <Moment type="button" tabIndex={active ? 0 : -1} aria-live={active ? "polite" : undefined} onClick={event => {
+      return <MadiCard type="button" tabIndex={active ? 0 : -1} aria-live={active ? "polite" : undefined} onClick={event => {
         const card = event.currentTarget;
         const rect = event.currentTarget.getBoundingClientRect();
         const date = card.querySelector<HTMLElement>("[data-card-date]");
@@ -175,7 +176,7 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
       }}>
         <Image src={current.photo} alt={current.alt} fill sizes="(max-width: 480px) 90vw, 420px"
           priority={position === 0} draggable={false} />
-        <Caption data-photo="" data-story={current.story ? "" : undefined}>
+        <MadiCardCaption data-photo="" data-story={current.story ? "" : undefined}>
           <span data-card-date>6월 {current.day}일</span>
           {current.story && <span data-card-story>{current.story}</span>}
           {active && <BookHint data-book-hint>
@@ -183,9 +184,9 @@ function Moments({ onOpen }: { onOpen: (origin: WelcomeHarumadiOrigin, page: Wel
             책으로 펼쳐보기
             <ChevronRight size={18} strokeWidth={2.6} aria-hidden="true" />
           </BookHint>}
-        </Caption>
+        </MadiCardCaption>
         <HiddenLabel>예시 {current.page}쪽</HiddenLabel>
-      </Moment>;
+      </MadiCard>;
     }}
   </MadiCardStack>;
 }
@@ -222,40 +223,6 @@ const Intro = styled.h1`
   margin: 0; word-break: keep-all;
   &:focus { outline: none; }
 `;
-const Moment = styled(BaseButton)`
-  position: relative; display: block; padding: 0; border-radius: inherit; overflow: hidden;
-  background: var(--color-secondary-200);
-  box-shadow: 0 8px 20px rgb(27 34 42 / 10%);
-  img { object-fit: cover; pointer-events: none; }
-`;
-const Caption = styled.span`
-  [data-depth]:not([data-depth="0"]) & { opacity: 0; }
-  @media (prefers-reduced-motion: no-preference) { transition: opacity 180ms ease; }
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; justify-content: center;
-  text-align: left; padding: 8%; white-space: pre-line; word-break: keep-all;
-  font-size: clamp(16px, 5cqw, 22px); line-height: 1.5;
-  font-family: var(--font-emotional); font-weight: 600;
-  color: var(--color-text);
-  [data-card-date] { font: 400 13px/1.5 var(--font-sans); margin-bottom: 8px; }
-  [data-card-story] { align-self: flex-start; }
-  @container (max-height: 260px) {
-    font-size: 13px; padding: 6%;
-    [data-card-date] { display: none; }
-  }
-  &[data-photo] {
-    justify-content: flex-end; color: white;
-    text-shadow: 0 1px 4px rgb(9 13 18 / 45%);
-  }
-  &[data-photo][data-story] {
-    background: linear-gradient(transparent 30%, rgb(9 13 18 / 50%) 66%, rgb(9 13 18 / 80%));
-  }
-  &[data-photo]:not([data-story]) span {
-    margin-bottom: 0;
-    text-shadow: 0 1px 3px rgb(9 13 18 / 85%);
-  }
-`;
-
 const chevronNudge = keyframes`
   0%, 80%, 100% { transform: translateX(0); }
   40% { transform: translateX(3px); }

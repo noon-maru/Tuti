@@ -5,7 +5,6 @@ import { ChevronDown, Plus, Search, X } from "lucide-react";
 import { confirmAction, showErrorToast } from "@/lib/feedback";
 import { madiDeletionMessage } from "@/shared/tuti/deletionCopy";
 
-import { css } from "@emotion/react";
 import styled from "@emotion/styled";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { MadiSearchField } from "@/features/tuti/components/MadiSearchField";
@@ -27,6 +26,7 @@ import { useTutiJournalEntries } from "@/features/tuti/hooks/useTutiJournalEntri
 import { useJournalShareActions } from "@/features/tuti/hooks/useJournalShareActions";
 import { useTutiStore } from "@/store/tuti";
 import { journalCardPreview } from "@/shared/tuti/journalCard";
+import { MadiCard, MadiCardCaption } from "@/features/tuti/components/MadiCard";
 import { MadiCardStack } from "@/features/tuti/components/MadiCardStack";
 
 export function JournalScreen({
@@ -185,18 +185,16 @@ export function JournalScreen({
           {(index, active) => {
             const entry = entries[index];
             const preview = journalCardPreview(entry);
+            const story = entry.title.trim() || preview.excerpt;
+            const date = formatJournalDate(entry.visitedAt);
             return (
               <>
                 <MemoryCard
                   ref={active ? selectedCardRef : undefined}
                   type="button"
                   $image={entry.image ?? undefined}
-                  $active={active}
                   $tone={[0, 1, 2, 1, 0][index % 5] ?? 0}
-                  aria-label={
-                    (!entry.image ? preview.heading || preview.excerpt : entry.title) ||
-                    `${formatJournalDate(entry.visitedAt)} 마디`
-                  }
+                  aria-label={(entry.image ? story : preview.heading || preview.excerpt) || `${date} 마디`}
                   aria-pressed={active}
                   tabIndex={active ? 0 : -1}
                   data-journal-transition-entry-id={entry.id}
@@ -204,20 +202,22 @@ export function JournalScreen({
                   data-journal-transition-surface="journal"
                   onClick={event => onOpenEntry?.(entry.id, entry.image, event.currentTarget)}
                 >
-                  {active && (
-                    <CardHeader $textOnly={!entry.image}>
-                      <strong>{formatJournalDate(entry.visitedAt)}</strong>
-                    </CardHeader>
-                  )}
-                  {!entry.image && <TextCardContent>
-                    {preview.heading && <TextCardTitle>{preview.heading}</TextCardTitle>}
-                    {preview.excerpt && <TextCardExcerpt $lead={!preview.heading}>{preview.excerpt}</TextCardExcerpt>}
-                    {preview.place && <TextCardPlace><TutiPlaceIcon $size="small" aria-hidden="true" /><span>{preview.place}</span></TextCardPlace>}
-                  </TextCardContent>}
+                  <MadiCardCaption data-photo={entry.image ? "" : undefined} data-story={story ? "" : undefined}>
+                    <span data-card-date>{date}</span>
+                    {entry.image ? (
+                      story && <span data-card-story>{story}</span>
+                    ) : (
+                      <TextCardContent>
+                        {preview.heading && <span data-card-story>{preview.heading}</span>}
+                        {preview.excerpt && <TextCardExcerpt $lead={!preview.heading}>{preview.excerpt}</TextCardExcerpt>}
+                        {preview.place && <TextCardPlace><TutiPlaceIcon $size="small" aria-hidden="true" /><span>{preview.place}</span></TextCardPlace>}
+                      </TextCardContent>
+                    )}
+                  </MadiCardCaption>
                 </MemoryCard>
 
                 {active && (
-                  <CardMenuPosition>
+                  <CardMenuPosition $photo={Boolean(entry.image)}>
                     <ContextMenu
                       label={`${entry.title || preview.heading || "남겨둔 이야기"} 마디 메뉴`}
                       tone={entry.image ? "inverse" : "default"}
@@ -315,7 +315,7 @@ function formatJournalDate(value: string) {
 
   if (Number.isNaN(date.getTime())) return value;
 
-  return `${date.getMonth() + 1}/${date.getDate()}`;
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
 
 const Frame = styled(ScreenFrame)`
@@ -384,88 +384,32 @@ const EmptyState = styled.div`
   }
 `;
 
-const MemoryCard = styled(BaseButton)<{
-  $image?: string;
-  $active: boolean;
-  $tone: number;
-}>`
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: block;
-  overflow: hidden;
-  padding: var(--space-5);
-  border: 0;
-  border-radius: 28px;
-  background-color: ${({ $image, $tone }) =>
-    !$image
-      ? $tone === 1 ? "var(--color-brand-100)" : "var(--color-secondary-100)"
-      : $tone === 0
-      ? "var(--color-secondary-500)"
-      : $tone === 1
-        ? "var(--color-brand-500)"
-        : "var(--color-secondary-200)"};
-  background-image: ${({ $image }) =>
-    $image
-      ? `linear-gradient(180deg, rgb(var(--color-black-rgb) / 0.42), transparent 38%), url(${$image})`
-      : "none"};
+const MemoryCard = styled(MadiCard)<{ $image?: string; $tone: number }>`
+  background-color: ${({ $image, $tone }) => $image ? "var(--color-secondary-200)"
+    : $tone === 1 ? "var(--color-brand-100)" : "var(--color-secondary-100)"};
+  background-image: ${({ $image }) => $image ? `url(${$image})` : "none"};
   background-position: center;
   background-size: cover;
-  color: ${({ $image }) => $image ? "var(--color-white)" : "var(--color-text)"};
-  cursor: pointer;
-  text-align: left;
-  box-shadow: ${({ $active, $image }) =>
-    !$image
-      ? $active ? "0 12px 30px rgb(28 66 104 / 0.12)" : "0 6px 16px rgb(28 66 104 / 0.08)"
-      : $active
-      ? "0 18px 42px rgb(var(--color-black-rgb) / 0.24)"
-      : "0 8px 20px rgb(var(--color-black-rgb) / 0.16)"};
-  transition: box-shadow 240ms ease;
-`;
-
-const CardHeader = styled.header<{ $textOnly: boolean }>`
-  position: absolute;
-  top: var(--space-5);
-  right: var(--space-5);
-  left: var(--space-5);
-  display: flex;
-  align-items: center;
-
-  strong {
-    font-size: ${({ $textOnly }) => $textOnly ? "12px" : "var(--font-size-300)"};
-    font-weight: ${({ $textOnly }) => $textOnly ? 500 : 600};
-    ${({ $textOnly }) => $textOnly && "color: var(--color-brand-800); letter-spacing: 0.06em;"}
-  }
 `;
 
 const TextCardContent = styled.span`
-  position: absolute; top: 64px; left: var(--space-5); right: var(--space-5); bottom: var(--space-5);
-  display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow: hidden;
-  text-align: left; word-break: keep-all; overflow-wrap: anywhere;
-  @container app-viewport (max-width: 340px) { gap: 8px; }
-`;
-const TextCardTitle = styled.span`
-  flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  overflow: hidden; font-size: 20px; font-weight: 600; line-height: 1.45; letter-spacing: -0.025em;
-  @container app-viewport (max-width: 340px) { font-size: 16px; }
+  display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere;
+  @container (max-height: 340px) { gap: 4px; }
 `;
 const TextCardExcerpt = styled.span<{ $lead: boolean }>`
-  flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  overflow: hidden; font-size: 13px; font-weight: 400; line-height: 1.8; color: var(--color-text-muted);
-  @container app-viewport (max-width: 340px) { font-size: 12px; -webkit-line-clamp: 2; }
-  ${({ $lead }) => $lead && css`
-    -webkit-line-clamp: 4; font-size: 19px; font-weight: 500; line-height: 1.65;
-    letter-spacing: -0.02em; color: var(--color-text);
-    @container app-viewport (max-width: 340px) { font-size: 16px; -webkit-line-clamp: 4; }
-  `}
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+  -webkit-line-clamp: ${({ $lead }) => $lead ? 4 : 2};
+  ${({ $lead }) => !$lead && "font: 400 13px/1.6 var(--font-sans); color: var(--color-text-muted);"}
+  @container (max-height: 340px) { -webkit-line-clamp: ${({ $lead }) => $lead ? 2 : 1}; }
 `;
 const TextCardPlace = styled.span`
-  flex: none; margin-top: auto; display: flex; align-items: center; gap: 6px; min-width: 0;
+  flex: none; display: flex; align-items: center; gap: 6px; min-width: 0;
   font-size: 11px; font-weight: 500; line-height: 1.5; color: var(--color-text-muted);
   > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;
 
-const CardMenuPosition = styled.div`
+const CardMenuPosition = styled.div<{ $photo: boolean }>`
+  ${({ $photo }) => $photo && "i { box-shadow: 0 1px 3px rgb(9 13 18 / 85%); }"}
   position: absolute;
   top: var(--space-1);
   right: var(--space-1);

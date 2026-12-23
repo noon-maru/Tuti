@@ -33,6 +33,7 @@ function fixture() {
   const deps: Record<string, unknown> = {
     "@/shared/ui/typography": { screenTitleStyles: "" }, "@emotion/styled": styled, "@emotion/react": { css }, "lucide-react": { ChevronDown: "svg", Plus: "svg", Search: "svg", X: "svg" },
     "@/features/tuti/components/MadiCardStack": { MadiCardStack: "stack" },
+    "@/features/tuti/components/MadiCard": { MadiCard: styled.button({}), MadiCardCaption: "span" },
     "@/features/tuti/hooks/useSession": { useSession: () => ({ userId: "owner" }) },
     "@/features/tuti/hooks/useHarumadiLibrary": { useHarumadiLibrary: () => ({ isSuccess: true, isFetching: false, data: { pages: [{ harumadis: [{ ...content.harumadi, entryIds: [entries[0].id] }] }] } }) },
     "@/features/tuti/hooks/useTutiJournalEntries": { useTutiJournalEntries: () => ({ entries, isPending: false, isError: false }) },
@@ -51,8 +52,22 @@ function fixture() {
   const render = () => harness.render({ onlyUnfiled, view, onBack() {}, onCreateEntry() {}, onChangeFilter(value: boolean) { onlyUnfiled = value; }, onChangeView(value: string) { view = value; }, onOpenEntry(id: string) { opened = id; } });
   const find = (match: (props: Record<string, unknown>) => boolean) => { const node = findMadiControl(render(), match); assert.ok(node); return node; };
   const click = (label: string) => (find(p => p["aria-label"] === label).onClick as () => void)();
-  return { ...harness, render, find, click, listeners, active: () => activeId, opened: () => opened, view: () => view };
+  return { ...harness, entries, render, find, click, listeners, active: () => activeId, opened: () => opened, view: () => view };
 }
+test("사진 마디는 날짜와 제목 또는 본문만 표시하고 책 안내와 임의 제목을 넣지 않는다", () => {
+  const f = fixture();
+  const card = () => (f.find(p => p.label === "남겨둔 마디").children as (index: number, active: boolean) => unknown)(1, true);
+  const story = () => findMadiControl(card(), p => "data-card-story" in p)?.children;
+  assert.match(String(findMadiControl(card(), p => "data-card-date" in p)?.children), /월 \d+일/);
+  assert.equal(story(), "찾고싶은 순간");
+  assert.equal(findMadiControl(card(), p => "data-book-hint" in p), undefined);
+  Object.assign(f.entries[1], { title: "", content: "산책 가는 길" });
+  assert.equal(story(), "산책 가는 길");
+  f.entries[1].content = "";
+  assert.equal(story(), undefined);
+  assert.ok(findMadiControl(card(), p => "data-photo" in p));
+  f.dispose();
+});
 test("검색은 처음에는 공간·포커스를 차지하지 않고 열기·닫기·Escape·IME·Android 뒤로가기를 처리한다", () => {
   const f = fixture();
   assert.equal(f.find(p => p.id !== undefined && p.$open !== undefined).inert, true);
@@ -110,7 +125,7 @@ test("하단 상시 조작 없이도 휠·스와이프·방향키와 상세 열�
   stack.dispose();
   const source = readFileSync("src/features/tuti/screens/journal/JournalScreen.tsx", "utf8");
   assert.doesNotMatch(source, /StackNavigation|FilterBar|PhotoCaption/);
-  assert.match(source, /:focus-within/); assert.match(source, /!entry.image && <TextCardContent>/);
+  assert.match(source, /:focus-within/); assert.match(source, /<TextCardContent>/);
   assert.match(source, /preview.place && <TextCardPlace>/);
   assert.match(source, /\$tone === 1 \? "var\(--color-brand-100\)" : "var\(--color-secondary-100\)"/);
   f.dispose();
